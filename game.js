@@ -608,7 +608,8 @@ const weaponTypes={
  rifle:{name:'FUZIL DE ASSALTO',mag:30,reserve:90,damage:28,rate:105,reloadMs:1750,spread:.014,pellets:1,range:115,move:.94,mode:'auto',kind:'rifle'},
  smg:{name:'SUBMETRALHADORA',mag:35,reserve:105,damage:21,rate:72,reloadMs:1450,spread:.022,pellets:1,range:65,move:1.04,mode:'auto',kind:'smg'},
  shotgun:{name:'ESCOPETA',mag:8,reserve:32,damage:11,rate:620,reloadMs:2100,spread:.075,pellets:9,range:28,move:.91,mode:'semi',kind:'shotgun'},
- sniper:{name:'RIFLE DE PRECISÃO',mag:5,reserve:20,damage:100,rate:1050,reloadMs:2300,spread:.002,pellets:1,range:190,move:.78,mode:'semi',kind:'sniper'}
+ sniper:{name:'RIFLE DE PRECISÃO',mag:5,reserve:20,damage:100,rate:1050,reloadMs:2300,spread:.002,pellets:1,range:190,move:.78,mode:'semi',kind:'sniper'},
+ knife:{name:'FACA TÁTICA',mag:0,reserve:0,damage:75,rate:520,reloadMs:0,spread:0,pellets:1,range:2.6,move:1.08,mode:'melee',kind:'knife'}
 };
 let currentWeapon='pistol',ammo=15,reserveAmmo=60,reloading=false,reloadToken=0,isFiring=false;
 let aiming=false,crouchToggle=false,verticalVelocity=0,grounded=true,eyeHeight=1.7;
@@ -617,7 +618,10 @@ function buildWeaponModel(group,type,color=0x30383c){
  const dark=mat(color,.48),metal=mat(0x171d20,.34),accent=mat(0x59645f,.55);
  const part=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;group.add(o);return o;};
  const def=weaponTypes[type];
- if(type==='pistol'){
+ if(type==='knife'){
+   const blade=new THREE.Mesh(new THREE.BoxGeometry(.075,.045,.48),new THREE.MeshStandardMaterial({color:0xb8c4c8,metalness:.88,roughness:.2}));blade.position.set(0,.015,-.28);blade.castShadow=true;group.add(blade);
+   part(new THREE.BoxGeometry(.12,.075,.22),dark,0,-.005,.08);part(new THREE.BoxGeometry(.17,.035,.055),accent,0,.005,-.015);
+  }else if(type==='pistol'){
   part(new THREE.BoxGeometry(.15,.17,.43),dark,0,0,0);
   part(new THREE.BoxGeometry(.11,.27,.14),accent,0,-.19,.08);
   part(new THREE.CylinderGeometry(.025,.025,.28,8),metal,0,.015,-.31).rotation.x=Math.PI/2;
@@ -667,7 +671,7 @@ for(const side of [-1,1]){
  seam.position.set(.32+side*.17,-.49,-.235);arms.add(seam);
 }
 scene.add(camera);
-function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name+' · '+(d.mode==='auto'?'AUTOMÁTICO':'SEMIAUTOMÁTICO');}
+function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=currentWeapon==='knife'?'CORPO A CORPO':ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name+' · '+(d.mode==='auto'?'AUTOMÁTICO':'SEMIAUTOMÁTICO');}
 const pickupHint=document.createElement('div');pickupHint.id='pickup-hint';pickupHint.style.cssText='position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:10px 16px;background:#101a1ddd;border:1px solid #c5f36b;color:#fff;font:700 13px sans-serif;letter-spacing:1px;display:none;z-index:12;pointer-events:none';root.appendChild(pickupHint);
 const worldPickups=[];
 function createWorldWeapon(type,x,z){
@@ -880,7 +884,16 @@ if(startButton)startButton.addEventListener('click',()=>{
 if(!isGamePage)document.querySelector('#return-lobby').addEventListener('click',()=>{location.href='./index.html';});
 const findMatchButton=document.querySelector('#find-match');if(findMatchButton)findMatchButton.addEventListener('click',()=>{const f=document.querySelector('#lobby-feedback');f.textContent='MATCHMAKING ONLINE AINDA NÃO CONECTADO. O modo multijogador será ativado em uma próxima etapa.';notify('SERVIÇO DE PARTIDAS ONLINE INDISPONÍVEL');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(locked){start.style.display='none';document.body.classList.remove('lobby-mode');}else{start.style.display=isGamePage?'grid':'block';showLobby();}});
+function equipWeapon(type){
+ if(!weaponTypes[type]||type===currentWeapon)return;
+ reloadToken++;reloading=false;isFiring=false;aiming=false;document.body.classList.remove('is-aiming');
+ currentWeapon=type;ammo=weaponTypes[type].mag;reserveAmmo=weaponTypes[type].reserve;swapAnim=1;weaponKick=0;weaponSideKick=0;
+ buildWeaponModel(gun,currentWeapon,inventoryWeaponSkinColor());updateAmmoHud();notify('EQUIPADO · '+weaponTypes[type].name);
+}
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
+ if(e.code==='Digit1'&&locked){equipWeapon('rifle');return;}
+ if(e.code==='Digit2'&&locked){equipWeapon('pistol');return;}
+ if(e.code==='Digit3'&&locked){equipWeapon('knife');return;}
  if(e.code==='KeyE'&&locked)pickupWeapon();
  if(e.code==='KeyR')reloadWeapon();
  if(e.code==='KeyC'&&locked)crouchToggle=!crouchToggle;
@@ -901,6 +914,14 @@ function fireWeapon(){
  if(!locked||reloading)return;
  const now=performance.now(),def=weaponTypes[currentWeapon];
  if(now-lastShot<def.rate)return;
+ if(currentWeapon==='knife'){
+  lastShot=now;weaponKick=.11;swapAnim=.08;
+  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=def.range;
+  const hit=ray.intersectObjects(targets.map(t=>t.object),false)[0];
+  if(hit){const target=targets.find(t=>t.object===hit.object);if(target&&target.person.health>0){target.person.health-=def.damage;if(target.person.health<=0){scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);notify('ALVO NEUTRALIZADO · FACA');}else notify('GOLPE DE FACA');return;}}
+  notify('GOLPE NO AR');return;
+ }
  if(ammo<=0){if(!fireWeapon.emptyNotice){notify('SEM MUNIÇÃO · PRESSIONE R');fireWeapon.emptyNotice=true;}return;}
  fireWeapon.emptyNotice=false;lastShot=now;ammo--;updateAmmoHud();
  weaponKick=Math.min(.24,weaponKick+(currentWeapon==='sniper'?.19:currentWeapon==='shotgun'?.15:.075));
