@@ -638,7 +638,9 @@ function refreshLobbyOperatorStage(){
   p.group.rotation.y=0;p.group.scale.setScalar(chosen?1.38:.76);
  });
 }
+const isGamePage=document.body.classList.contains('game-page');
 function showLobby(){
+ if(isGamePage){lobbyMode=false;document.body.classList.remove('lobby-mode');if(lobbyGroup)lobbyGroup.visible=false;return;}
  if(!lobbyGroup)return;
  lobbyMode=true;locked=false;
  legacyWorldObjects.forEach(o=>o.visible=false);sky.visible=false;
