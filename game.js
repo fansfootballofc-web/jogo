@@ -464,12 +464,24 @@ function buildWeaponModel(group,type,color=0x30383c){
 }
 buildWeaponModel(gun,currentWeapon);
 const arms=new THREE.Group();camera.add(arms);
-const sleeveMat=mat(0x303b37,.92),gloveMat=mat(0x202725,.85);
+const sleeveMat=mat(operatorRoster[0].primary,.9),gloveMat=mat(operatorRoster[0].secondary,.88),armArmor=mat(0x343d3d,.62);
 for(const side of [-1,1]){
- const forearm=new THREE.Mesh(new THREE.BoxGeometry(.17,.19,.52),sleeveMat);
- forearm.position.set(.32+side*.17,-.48,-.34);forearm.rotation.x=-.18;forearm.rotation.z=side*.16;arms.add(forearm);
- const glove=new THREE.Mesh(new THREE.BoxGeometry(.16,.13,.18),gloveMat);
- glove.position.set(.32+side*.12,-.39,-.55);arms.add(glove);
+ const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,4,8),sleeveMat);
+ sleeve.position.set(.32+side*.17,-.48,-.34);sleeve.rotation.x=-.18;sleeve.rotation.z=side*.16;sleeve.castShadow=true;arms.add(sleeve);
+ const elbow=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),armArmor);
+ elbow.position.set(.32+side*.17,-.65,-.27);arms.add(elbow);
+ const cuff=new THREE.Mesh(new THREE.BoxGeometry(.2,.13,.2),armArmor);
+ cuff.position.set(.32+side*.16,-.36,-.48);cuff.rotation.z=side*.12;arms.add(cuff);
+ const glove=new THREE.Mesh(new THREE.SphereGeometry(.105,12,9),gloveMat);
+ glove.scale.set(.9,.72,1.3);glove.position.set(.32+side*.12,-.39,-.55);arms.add(glove);
+ const knuckle=new THREE.Mesh(new THREE.BoxGeometry(.16,.055,.13),armArmor);
+ knuckle.position.set(.32+side*.12,-.34,-.61);arms.add(knuckle);
+ for(let finger=0;finger<4;finger++){
+  const digit=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.075,2,5),gloveMat);
+  digit.position.set(.32+side*.12+(finger-1.5)*.035,-.43,-.63);digit.rotation.x=-.25;arms.add(digit);
+ }
+ const seam=new THREE.Mesh(new THREE.BoxGeometry(.13,.035,.018),armArmor);
+ seam.position.set(.32+side*.17,-.49,-.235);arms.add(seam);
 }
 scene.add(camera);
 function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name+' · '+(d.mode==='auto'?'AUTOMÁTICO':'SEMIAUTOMÁTICO');}
@@ -519,7 +531,7 @@ function drawMinimap(){
  ctx.fillStyle='#c5f36b';ctx.strokeStyle='#10170a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
 
-let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
+let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);sleeveMat.color.setHex(operatorRoster[selectedOperator].primary);gloveMat.color.setHex(operatorRoster[selectedOperator].secondary);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
 document.querySelector('#start').addEventListener('click',()=>renderer.domElement.requestPointerLock());
