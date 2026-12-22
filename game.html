@@ -35,6 +35,35 @@
       <div id="toast" aria-live="polite"></div>
     </div>
   </main>
+<script>
+(function(){
+  function bindGameStart(){
+    const button=document.getElementById('start');
+    const overlay=document.getElementById('start-screen');
+    const canvas=document.querySelector('#game canvas');
+    if(!button||!overlay||!canvas)return;
+    button.addEventListener('click',function(){
+      document.body.classList.add('game-started');
+      overlay.style.display='none';
+      try {
+        const result=canvas.requestPointerLock();
+        if(result&&typeof result.catch==='function')result.catch(function(){
+          document.body.classList.remove('game-started');
+          overlay.style.display='grid';
+          alert('O navegador bloqueou o controle do mouse. Clique em ENTRAR NO JOGO novamente e permita o controle.');
+        });
+      } catch(error) {
+        document.body.classList.remove('game-started');
+        overlay.style.display='grid';
+        alert('Não foi possível iniciar o controle do jogo: '+error.message);
+      }
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindGameStart,{once:true});
+  else bindGameStart();
+})();
+</script>
+
   <script type="module" src="./game.js"></script>
 </body>
 </html>
