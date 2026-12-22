@@ -447,7 +447,7 @@ function fireWeapon(){
   const hit=ray.intersectObjects(targets.map(t=>t.object),false)[0];if(!hit)continue;
   const target=targets.find(t=>t.object===hit.object);if(!target||target.person.health<=0)continue;
   const headshot=hit.object===target.person.hitboxes[1];
-  target.person.health-=def.damage*(headshot?2:1)/def.pellets;hitAny=true;
+  target.person.health-=def.damage*(headshot?2:1);hitAny=true;
   if(target.person.health<=0){
    scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);
    notify((headshot?'TIRO NA CABEÇA · ':'ALVO NEUTRALIZADO · ')+def.name);
