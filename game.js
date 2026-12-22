@@ -927,6 +927,47 @@ async function upgradeCharactersWithRiggedModels(){
 }
 upgradeCharactersWithRiggedModels();
 
+// CIVIS 3D EXTERNOS: modelos humanos detalhados com caminhada/corrida rigadas.
+async function upgradePedestriansWithExternalModels(){
+ try{
+  const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
+   import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
+   import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js')
+  ]);
+  const loader=new GLTFLoader();
+  const [manResult,womanResult]=await Promise.allSettled([
+   loader.loadAsync('https://grab3d.com/dl/man-in-t-shirt-rigged/man-in-t-shirt-rigged.glb'),
+   loader.loadAsync('https://grab3d.com/dl/woman-in-sweater-rigged/woman-in-sweater-rigged.glb')
+  ]);
+  const man=manResult.status==='fulfilled'?manResult.value:null;
+  const woman=womanResult.status==='fulfilled'?womanResult.value:null;
+  if(!man&&!woman)throw new Error('Modelos civis externos indisponíveis; mantendo os modelos locais.');
+  pedestrians.forEach((person,i)=>{
+   const gltf=(i%3===1?woman:man)||woman||man;
+   const model=cloneSkinned(gltf.scene);
+   const bounds=new THREE.Box3().setFromObject(model);
+   const height=Math.max(.01,bounds.max.y-bounds.min.y),scale=1.76/height;
+   model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+   person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
+   const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
+   const torsoHit=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),hitMat);
+   torsoHit.position.set(0,1.08,0);person.group.add(torsoHit);
+   const headHit=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),hitMat);
+   headHit.position.set(0,1.62,0);person.group.add(headHit);
+   person.hitboxes=[torsoHit,headHit];
+   if(gltf.animations&&gltf.animations.length){
+    person.mixer=new THREE.AnimationMixer(model);
+    const walk=gltf.animations.find(c=>/walk/i.test(c.name))||gltf.animations[0];
+    person.mixer.clipAction(walk).play();
+   }
+   person.group.userData.rigged=true;
+  });
+  console.info('LAST BLOCK: pedestres 3D externos carregados.',{male:!!man,female:!!woman,count:pedestrians.length});
+ }catch(error){console.warn('LAST BLOCK: civis procedurais mantidos como fallback.',error);}
+}
+upgradePedestriansWithExternalModels();
+
 // Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
 let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0,flashTime=0;
