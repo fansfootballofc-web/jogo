@@ -172,3 +172,15 @@ body.lobby-mode #start-screen{display:block!important;visibility:visible!importa
 body:not(.lobby-mode) #return-lobby{display:flex!important}
 body.lobby-mode #return-lobby{display:none!important}
 @media(max-width:600px){#return-lobby{top:86px!important;left:10px!important;padding:9px 11px!important}}
+
+/* Navegação separada: lobby e arena */
+.lobby-game-link{display:flex;justify-content:space-between;align-items:center;padding:16px 17px;background:#c7e879;color:#10170c;text-decoration:none;font:900 14px 'Barlow Condensed';letter-spacing:1.5px;box-shadow:0 8px 24px #c7e87930}
+.lobby-game-link span{font-size:22px}
+.game-page #start-screen{display:grid!important;place-items:center!important;background:rgba(3,8,12,.82)!important;backdrop-filter:blur(8px)!important}
+.game-page .game-entry{width:min(480px,calc(100vw - 32px));padding:36px;background:linear-gradient(145deg,#121e25,#070c11);border:1px solid #c7e87966;border-left:3px solid #c7e879;box-shadow:0 25px 80px #000b;text-align:left;color:#eef2ed}
+.game-page .game-entry .eyebrow{color:#c7e879;font-size:10px;letter-spacing:2px}
+.game-page .game-entry h1{font:900 clamp(38px,7vw,64px)/.95 'Barlow Condensed';margin:12px 0}
+.game-page .game-entry p{color:#9ba9ad;font-size:12px;line-height:1.6;margin:12px 0 22px}
+.game-page .game-entry #start{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px;background:#c7e879;color:#10170c;border:0;font:900 14px 'Barlow Condensed';letter-spacing:1.5px;cursor:pointer}
+.game-page .game-entry>a{display:inline-block;margin-top:18px;color:#c7e879;font-size:11px;letter-spacing:1px;text-decoration:none}
+.game-page #return-lobby{display:flex!important;top:24px!important;left:24px!important}
