@@ -286,6 +286,7 @@ for(let i=0;i<95;i++){
 const legacyWorldObjects=scene.children.filter(o=>o!==sky&&!o.isLight);
 const cityBuildingData=buildings.slice();
 let activeMapIndex=0,activeMapSize=360;
+let lobbyMode=true,lobbyGroup=null;
 const arenaGroups=[];
 const mapThemes=[
  {name:'LAST BLOCK',sky:0x293d50,fog:0x89959a,density:.00185,ground:0x626762,road:0x25292c,wall:0x777c7b},
@@ -555,6 +556,106 @@ function selectMap(index,announce=true){
 }
 document.querySelectorAll('.map-card').forEach(b=>b.addEventListener('click',()=>selectMap(Number(b.dataset.map))));
 
+
+// LOBBY 3D — sala tática de preparação antes da partida.
+function buildLobbyRoom(){
+ const g=new THREE.Group();lobbyGroup=g;
+ const standard=(color,rough=.7,metal=.1,emissive=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal,emissive,emissiveIntensity:emissive?0.8:0});
+ const wall=standard(0x202b32,.86,.2),floor=standard(0x141c22,.88,.18),trim=standard(0x65747a,.55,.55),black=standard(0x0b1117,.7,.35),glass=standard(0x172b35,.2,.55),lime=standard(0xc7e879,.3,.2,0x769c36),screen=standard(0x12343b,.25,.3,0x0a3b42);
+ function part(geo,material,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0){
+  const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
+ }
+ // Piso industrial modular, paredes blindadas e teto com vigas.
+ part(new THREE.BoxGeometry(26,.35,24),floor,0,-.22,0,1,1,1);
+ for(let x=-12;x<=12;x+=2)part(new THREE.BoxGeometry(.025,.012,23),trim,x,-.035,0);
+ part(new THREE.BoxGeometry(26,10,.5),wall,0,5,-11.8);
+ part(new THREE.BoxGeometry(.5,10,24),wall,-13,5,0);
+ part(new THREE.BoxGeometry(.5,10,24),wall,13,5,0);
+ part(new THREE.BoxGeometry(26,.45,24),black,0,10.1,0);
+ // Faixa de vidro blindado no fundo, com montantes metálicos.
+ part(new THREE.BoxGeometry(17,4.3,.12),glass,0,5.7,-11.48);
+ for(let x=-8;x<=8;x+=2)part(new THREE.BoxGeometry(.09,4.4,.18),trim,x,5.7,-11.35);
+ part(new THREE.BoxGeometry(17,.09,.18),trim,0,3.55,-11.35);
+ part(new THREE.BoxGeometry(17,.09,.18),trim,0,7.85,-11.35);
+ // Painéis laterais, portas e armários de equipamento.
+ for(const side of [-1,1]){
+  const x=side*12.68;
+  part(new THREE.BoxGeometry(.18,7.2,5.2),black,x,4.4,-3.8);
+  part(new THREE.BoxGeometry(.22,5.7,3.8),wall,x-side*.12,4.2,-3.8);
+  for(let y=2;y<=7;y+=1.7)part(new THREE.BoxGeometry(.16,.035,3.6),trim,x-side*.24,y,-3.8);
+  for(let z=-8;z<=8;z+=4)part(new THREE.BoxGeometry(.25,8,.25),trim,x,4.1,z);
+ }
+ // Plataforma central com iluminação de contorno.
+ part(new THREE.BoxGeometry(12,.35,5.8),black,0,.18,-2.4);
+ part(new THREE.BoxGeometry(11.6,.12,5.4),trim,0,.4,-2.4);
+ part(new THREE.BoxGeometry(10.8,.08,4.8),standard(0x27343a,.5,.3),0,.51,-2.4);
+ for(const x of [-5.7,5.7])part(new THREE.BoxGeometry(.08,.08,5.4),lime,x,.48,-2.4);
+ // Bancadas de armamento nos dois flancos.
+ for(const side of [-1,1]){
+  const x=side*9.3;
+  part(new THREE.BoxGeometry(3.8,1.2,1.3),black,x,1.05,-1.8);
+  part(new THREE.BoxGeometry(3.6,.08,1.18),trim,x,1.68,-1.8);
+  for(let i=0;i<3;i++){
+   part(new THREE.BoxGeometry(.7,1.9,.18),standard(0x303c41,.6,.65),x-1.15+i*1.15,2.7,-2.8);
+   part(new THREE.BoxGeometry(.45,.08,.08),lime,x-1.15+i*1.15,3.5,-2.68);
+  }
+  part(new THREE.BoxGeometry(3.5,1.35,.12),screen,x,4.5,-10.95);
+  for(let i=0;i<5;i++)part(new THREE.BoxGeometry(.28,.08,.03),lime,x-1.2+i*.55,4.25,-10.86);
+ }
+ // Luzes lineares no teto e colunas de sinalização.
+ for(const x of [-9,-4.5,0,4.5,9]){
+  part(new THREE.BoxGeometry(.09,.08,17),lime,x,9.78,-1.5);
+  part(new THREE.BoxGeometry(.22,8.5,.22),trim,x,4.7,-10.9);
+ }
+ // Terminais táticos e monitores de parede.
+ for(let i=0;i<3;i++){
+  const x=-4+i*4;
+  part(new THREE.BoxGeometry(2.7,1.7,.18),black,x,6.3,-11.05);
+  part(new THREE.BoxGeometry(2.45,1.42,.04),screen,x,6.3,-10.94);
+  for(let n=0;n<4;n++)part(new THREE.BoxGeometry(1.9-n*.22,.045,.025),lime,x-.1,6.72-n*.22,-10.89);
+ }
+ // Bancos, caixas de munição e detalhes no chão.
+ for(const side of [-1,1]){
+  const x=side*7.1;
+  part(new THREE.BoxGeometry(2.3,.55,1.1),standard(0x303b40,.85),x,.32,5.8);
+  part(new THREE.BoxGeometry(2.2,.12,1.05),trim,x,.66,5.8);
+  for(let n=0;n<2;n++)part(new THREE.BoxGeometry(.8,.65,.65),standard(0x4a554c,.9),x+side*(n?-.5:.5),1.05,7.1);
+ }
+ // Sinalização no chão e faixas de segurança.
+ for(const x of [-5.8,5.8])for(let z=-7;z<8;z+=1.1)part(new THREE.BoxGeometry(.12,.015,.55),lime,x,.0,z);
+ const ambient=new THREE.PointLight(0x8ab5c0,1.1,28);ambient.position.set(0,7,0);g.add(ambient);
+ for(const x of [-9,0,9]){const l=new THREE.PointLight(0xc7e879,1.25,13);l.position.set(x,7.8,-4);g.add(l);}
+ const front=new THREE.PointLight(0xd9e5e8,2.2,18);front.position.set(0,5,7);g.add(front);
+ const back=new THREE.PointLight(0x477b8d,1.8,18);back.position.set(0,6,-9);g.add(back);
+ return g;
+}
+function refreshLobbyOperatorStage(){
+ if(!operatorModels.length)return;
+ const slots=[[-6.2,-3.4],[-4.1,-2.7],[-2.1,-2.3],[2.1,-2.3],[4.1,-2.7],[6.2,-3.4]];
+ operatorModels.forEach((p,i)=>{
+  const chosen=i===selectedOperator,slot=chosen?[0,-1.45]:slots[i];
+  p.group.visible=true;p.group.position.set(slot[0],0,slot[1]);
+  p.group.rotation.y=0;p.group.scale.setScalar(chosen?1.38:.76);
+ });
+}
+function showLobby(){
+ if(!lobbyGroup)return;
+ lobbyMode=true;locked=false;
+ legacyWorldObjects.forEach(o=>o.visible=false);sky.visible=false;
+ arenaGroups.forEach(a=>a.group.visible=false);
+ people.forEach(p=>p.group.visible=false);worldPickups.forEach(p=>p.group.visible=false);
+ lobbyGroup.visible=true;scene.background.set(0x080e14);scene.fog=null;
+ refreshLobbyOperatorStage();
+ camera.position.set(0,2.8,12.8);camera.rotation.set(0,0,0);camera.lookAt(0,1.8,-2.6);camera.fov=48;camera.updateProjectionMatrix();
+ document.body.classList.add('lobby-mode');
+ document.querySelector('#status').textContent='CENTRO DE OPERAÇÕES · SALA DE PREPARAÇÃO';
+ document.querySelector('#lobby-map-name').textContent=mapThemes[activeMapIndex].name;
+ document.querySelector('#lobby-selected-name').textContent=operatorRoster[selectedOperator].name;
+ document.querySelector('#lobby-selected-role').textContent=operatorRoster[selectedOperator].role;
+}
+buildLobbyRoom();
+lobbyGroup.visible=false;
+
 function nearestPickup(){
  let best=null,dist=2.8;
  for(const p of worldPickups){const d=Math.hypot(camera.position.x-p.group.position.x,camera.position.z-p.group.position.z);if(d<dist){dist=d;best=p;}}
@@ -592,11 +693,12 @@ function drawMinimap(){
  ctx.fillStyle='#c5f36b';ctx.strokeStyle='#10170a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
 
-let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);sleeveMat.color.setHex(operatorRoster[selectedOperator].primary);gloveMat.color.setHex(operatorRoster[selectedOperator].secondary);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
+let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);sleeveMat.color.setHex(operatorRoster[selectedOperator].primary);gloveMat.color.setHex(operatorRoster[selectedOperator].secondary);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';document.querySelector('#lobby-selected-name').textContent=operatorRoster[selectedOperator].name;document.querySelector('#lobby-selected-role').textContent=operatorRoster[selectedOperator].role;refreshLobbyOperatorStage();notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
-document.querySelector('#start').addEventListener('click',()=>renderer.domElement.requestPointerLock());
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;start.style.display=locked?'none':'grid';});
+document.querySelector('#start').addEventListener('click',()=>{lobbyMode=false;document.body.classList.remove('lobby-mode');if(lobbyGroup)lobbyGroup.visible=false;selectMap(activeMapIndex,false);renderer.domElement.requestPointerLock();});
+document.querySelector('#find-match').addEventListener('click',()=>{const f=document.querySelector('#lobby-feedback');f.textContent='MATCHMAKING ONLINE AINDA NÃO CONECTADO. O modo multijogador será ativado em uma próxima etapa.';notify('SERVIÇO DE PARTIDAS ONLINE INDISPONÍVEL');});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(locked){start.style.display='none';document.body.classList.remove('lobby-mode');}else{start.style.display='grid';showLobby();}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyE'&&locked)pickupWeapon();
  if(e.code==='KeyR')reloadWeapon();
@@ -690,6 +792,7 @@ function animate(){
  drawMinimap();renderer.render(scene,camera);
 }
 selectMap(0,false);
+showLobby();
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 

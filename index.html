@@ -18,17 +18,71 @@
       <canvas id="minimap" width="220" height="220" aria-label="Minimapa da cidade"></canvas>
       <div class="crosshair"><i></i><i></i></div>
       <div class="bottom-hud"><div class="stat"><small>VIDA</small><b id="health">100</b></div><div class="stat"><small>EQUIPE</small><b>POLÍCIA</b></div><div class="stat"><small>MUNIÇÃO</small><b id="ammo">30 / 90</b></div></div>
-      <div id="start-screen" class="overlay"><div class="panel"><p class="eyebrow">MISSÃO · LAST BLOCK</p><h1>A cidade é o<br><em>campo de batalha.</em></h1><p>Entre no mapa, explore os prédios e teste a movimentação em primeira pessoa. Esta é a primeira versão jogável do projeto.</p><div id="operator-select" class="operator-select"><div class="roster-heading"><span>SELEÇÃO DE OPERADOR</span><small>UNIDADE DE RESPOSTA TÁTICA · ESCOLHA SEU AGENTE</small></div><div class="operator-grid"><button class="operator-card active" data-operator="0"><span class="operator-avatar avatar-one"></span><b>VARGAS</b><small>ASSALTO</small><em>Entrada agressiva</em></button><button class="operator-card" data-operator="1"><span class="operator-avatar avatar-two"></span><b>MAYA</b><small>MÉDICA</small><em>Suporte de campo</em></button><button class="operator-card" data-operator="2"><span class="operator-avatar avatar-three"></span><b>GHOST</b><small>RECONHECIMENTO</small><em>Observação e alcance</em></button><button class="operator-card" data-operator="3"><span class="operator-avatar avatar-four"></span><b>ROCHA</b><small>ENGENHEIRO</small><em>Especialista técnico</em></button><button class="operator-card" data-operator="4"><span class="operator-avatar avatar-five"></span><b>NOVA</b><small>CONTENÇÃO</small><em>Controle de área</em></button><button class="operator-card" data-operator="5"><span class="operator-avatar avatar-six"></span><b>ATLAS</b><small>BREACHER</small><em>Proteção de entrada</em></button></div><div id="operator-detail"><b>VARGAS · ASSALTO</b><span>Operador de entrada com colete modular e equipamento de combate.</span></div></div><div class="map-select"><div class="roster-heading"><span>SELEÇÃO DE MAPA</span><small>5 ARENAS · CENÁRIOS E ROTAS DIFERENTES</small></div><div class="map-grid"><button class="map-card active" data-map="0"><span class="map-thumb map-city"></span><b>LAST BLOCK</b><small>Cidade urbana</small></button><button class="map-card" data-map="1"><span class="map-thumb map-desert"></span><b>DUST VALLEY</b><small>Vila desértica</small></button><button class="map-card" data-map="2"><span class="map-thumb map-frost"></span><b>FROST BASE</b><small>Base polar</small></button><button class="map-card" data-map="3"><span class="map-thumb map-harbor"></span><b>HARBOR STRIKE</b><small>Porto industrial</small></button><button class="map-card" data-map="4"><span class="map-thumb map-night"></span><b>NIGHT DISTRICT</b><small>Centro noturno</small></button></div></div><section id="arsenal" class="arsenal">
-  <div class="arsenal-head"><div><span class="eyebrow">PERSONALIZAÇÃO</span><h2>ARSENAL</h2></div><div class="credits"><b id="crate-count">1</b><small>CAIXA GRÁTIS</small></div></div>
-  <div class="arsenal-tabs"><button class="arsenal-tab active" data-tab="operator">OPERADORES</button><button class="arsenal-tab" data-tab="weapon">ARMAS</button><button class="arsenal-tab" data-tab="crates">CAIXAS</button></div>
-  <div id="arsenal-content" class="arsenal-content">
-    <div class="skin-preview"><div class="preview-figure" id="skin-preview-figure"></div><div><b id="skin-preview-name">PADRÃO TÁTICO</b><small id="skin-preview-desc">Visual equipado · sem vantagem competitiva</small></div></div>
-    <div class="skin-list" id="skin-list"></div>
-    <button id="equip-skin" class="arsenal-action">EQUIPAR SKIN</button>
-  </div>
-  <div id="crate-content" class="crate-content" hidden><div class="crate-art">▣</div><b>CAIXA DE OPERAÇÕES</b><p>Abra para receber uma skin aleatória. Cada caixa contém um item cosmético. Itens repetidos são convertidos em créditos de coleção.</p><button id="open-crate" class="arsenal-action">ABRIR CAIXA GRÁTIS</button><small id="crate-result" aria-live="polite"></small></div>
-  <small class="arsenal-note">Inventário salvo neste navegador. Sistema demonstrativo: sem compras ou transações reais.</small>
-</section><button id="start">ENTRAR NA OPERAÇÃO</button><small>W A S D mover · Mouse olhar · Shift correr · Clique atirar · ESC liberar mouse</small></div></div>
+      <div id="start-screen" class="overlay">
+        <div class="lobby-screen">
+          <div class="lobby-topbar">
+            <div class="brand"><span class="brand-mark">LB</span><div><strong>OPERAÇÃO: LAST BLOCK</strong><small>TACTICAL OPERATIONS · ALPHA 0.2</small></div></div>
+            <div class="lobby-top-status"><span class="online-dot"></span> CENTRO DE OPERAÇÕES <b>01 / 06</b></div>
+          </div>
+          <div class="lobby-layout">
+            <aside class="lobby-left">
+              <section class="lobby-panel">
+                <div class="lobby-panel-title"><span>01 / OPERADOR</span><small>ESCOLHA SEU AGENTE</small></div>
+                <div id="operator-select" class="operator-select"><div class="operator-grid">
+                  <button class="operator-card active" data-operator="0"><span class="operator-avatar avatar-one"></span><b>VARGAS</b><small>ASSALTO</small><em>Entrada agressiva</em></button>
+                  <button class="operator-card" data-operator="1"><span class="operator-avatar avatar-two"></span><b>MAYA</b><small>MÉDICA</small><em>Suporte de campo</em></button>
+                  <button class="operator-card" data-operator="2"><span class="operator-avatar avatar-three"></span><b>GHOST</b><small>RECON</small><em>Vigilância</em></button>
+                  <button class="operator-card" data-operator="3"><span class="operator-avatar avatar-four"></span><b>ROCHA</b><small>ENGENHEIRO</small><em>Especialista técnico</em></button>
+                  <button class="operator-card" data-operator="4"><span class="operator-avatar avatar-five"></span><b>NOVA</b><small>CONTENÇÃO</small><em>Controle de área</em></button>
+                  <button class="operator-card" data-operator="5"><span class="operator-avatar avatar-six"></span><b>ATLAS</b><small>BREACHER</small><em>Entrada pesada</em></button>
+                </div><div id="operator-detail"><b>VARGAS · ASSALTO</b><span>Operador de entrada com colete modular e equipamento de combate.</span></div></div>
+              </section>
+              <section class="lobby-panel lobby-map-panel">
+                <div class="lobby-panel-title"><span>02 / ZONA DE OPERAÇÃO</span><small id="lobby-map-name">LAST BLOCK</small></div>
+                <div class="map-select"><div class="map-grid">
+                  <button class="map-card active" data-map="0"><span class="map-thumb map-city"></span><b>LAST BLOCK</b><small>Cidade</small></button>
+                  <button class="map-card" data-map="1"><span class="map-thumb map-desert"></span><b>DUST VALLEY</b><small>Deserto</small></button>
+                  <button class="map-card" data-map="2"><span class="map-thumb map-frost"></span><b>FROST BASE</b><small>Neve</small></button>
+                  <button class="map-card" data-map="3"><span class="map-thumb map-harbor"></span><b>HARBOR STRIKE</b><small>Porto</small></button>
+                  <button class="map-card" data-map="4"><span class="map-thumb map-night"></span><b>NIGHT DISTRICT</b><small>Noturno</small></button>
+                </div></div>
+              </section>
+              <details class="lobby-panel lobby-loadout">
+                <summary><span>03 / ARSENAL E PERSONALIZAÇÃO</span><small>ABRIR</small></summary>
+                <section id="arsenal" class="arsenal">
+                  <div class="arsenal-head"><div><span class="eyebrow">PERSONALIZAÇÃO</span><h2>ARSENAL</h2></div><div class="credits"><b id="crate-count">1</b><small>CAIXA GRÁTIS</small></div></div>
+                  <div class="arsenal-tabs"><button class="arsenal-tab active" data-tab="operator">OPERADORES</button><button class="arsenal-tab" data-tab="weapon">ARMAS</button><button class="arsenal-tab" data-tab="crates">CAIXAS</button></div>
+                  <div id="arsenal-content" class="arsenal-content"><div class="skin-preview"><div class="preview-figure" id="skin-preview-figure"></div><div><b id="skin-preview-name">PADRÃO TÁTICO</b><small id="skin-preview-desc">Visual equipado · sem vantagem competitiva</small></div></div><div class="skin-list" id="skin-list"></div><button id="equip-skin" class="arsenal-action">EQUIPAR SKIN</button></div>
+                  <div id="crate-content" class="crate-content" hidden><div class="crate-art">▣</div><b>CAIXA DE OPERAÇÕES</b><p>Abra para receber uma skin aleatória. Itens repetidos viram créditos de coleção.</p><button id="open-crate" class="arsenal-action">ABRIR CAIXA GRÁTIS</button><small id="crate-result" aria-live="polite"></small></div>
+                  <small class="arsenal-note">Inventário salvo neste navegador. Sem compras reais.</small>
+                </section>
+              </details>
+            </aside>
+            <section class="lobby-center">
+              <div class="lobby-center-top"><span class="lobby-kicker">SEU ESQUADRÃO · UNIDADE DE RESPOSTA</span><div class="lobby-live"><i></i> BASE SEGURA</div></div>
+              <div class="lobby-center-bottom"><span class="lobby-kicker">OPERADOR SELECIONADO</span><h1 id="lobby-selected-name">VARGAS</h1><div id="lobby-selected-role">ASSALTO</div><p>Equipe pronta. Ajuste seu equipamento e prepare-se para a operação.</p></div>
+            </section>
+            <aside class="lobby-right">
+              <section class="lobby-panel squad-panel">
+                <div class="lobby-panel-title"><span>ESQUADRÃO</span><small>1 / 5 JOGADORES</small></div>
+                <div class="squad-slots"><div class="squad-slot filled"><span>LB</span><b>VOCÊ</b><small>PRONTO</small></div><div class="squad-slot"><span>+</span><b>VAGA LIVRE</b><small>AGUARDANDO</small></div><div class="squad-slot"><span>+</span><b>VAGA LIVRE</b><small>AGUARDANDO</small></div><div class="squad-slot"><span>+</span><b>VAGA LIVRE</b><small>AGUARDANDO</small></div><div class="squad-slot"><span>+</span><b>VAGA LIVRE</b><small>AGUARDANDO</small></div></div>
+              </section>
+              <section class="lobby-panel mode-panel">
+                <div class="lobby-panel-title"><span>MODO DE JOGO</span><small>SELEÇÃO</small></div>
+                <div class="mode-option active"><span class="mode-icon">◈</span><div><b>TREINO LOCAL</b><small>Disponível agora · jogador solo</small></div><i>●</i></div>
+                <div class="mode-option unavailable"><span class="mode-icon">◎</span><div><b>PARTIDA ONLINE</b><small>Multiplayer em desenvolvimento</small></div><i>LOCK</i></div>
+                <div class="mode-option unavailable"><span class="mode-icon">◇</span><div><b>COMPETITIVO</b><small>Em desenvolvimento</small></div><i>LOCK</i></div>
+              </section>
+              <section class="lobby-actions">
+                <button id="start" class="play-button"><span>INICIAR TREINO LOCAL</span><b>→</b></button>
+                <button id="find-match" class="match-button">BUSCAR PARTIDA <span>↗</span></button>
+                <p id="lobby-feedback">O matchmaking online ainda não está conectado. O treino local já pode ser iniciado.</p>
+              </section>
+            </aside>
+          </div>
+          <div class="lobby-footer"><span>OPERAÇÃO: LAST BLOCK <b>BUILD 0.2.0</b></span><span>WASD MOVER · MOUSE OLHAR · ESC VOLTAR AO LOBBY</span><span class="footer-status"><i></i> SISTEMA LOCAL ATIVO</span></div>
+        </div>
+      </div>
       <div id="toast" aria-live="polite"></div>
     </div>
   </main>
