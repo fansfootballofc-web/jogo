@@ -617,7 +617,7 @@ function buildWeaponModel(group,type,color=0x30383c){
  while(group.children.length){const child=group.children.pop();child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose?.());else child.material?.dispose?.();}
  const dark=mat(color,.42),metal=new THREE.MeshStandardMaterial({color:0x171d20,metalness:.82,roughness:.28}),steel=new THREE.MeshStandardMaterial({color:0x879398,metalness:.9,roughness:.22}),polymer=mat(0x343d3d,.62),accent=mat(0x65716d,.5),rubber=mat(0x171a1b,.92);
  const part=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(rx,ry,rz);o.castShadow=true;o.receiveShadow=true;group.add(o);return o;};
- const cyl=(radius,length,m,x,y,z,axis='z',segments=16)=>part(new THREE.CylinderGeometry(radius,radius,length,segments),m,x,y,z,1,1,1,axis==='z'?Math.PI/2:0);
+ const cyl=(radius,length,m,x,y,z,axis='z',segments=16)=>part(new THREE.CylinderGeometry(radius,radius,length,segments),m,x,y,z,1,1,1,axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2:0);
  const capsule=(m,x,y,z,sx,sy,sz,rz=0)=>part(new THREE.CapsuleGeometry(.5,.8,5,10),m,x,y,z,sx,sy,sz,0,0,rz);
  const sight=(x,z,large=false)=>{
   const h=large?.16:.105,w=large?.2:.13;
