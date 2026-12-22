@@ -575,7 +575,13 @@ function collides(pos){return buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&M
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&isFiring&&weaponTypes[currentWeapon].mode==='auto')fireWeapon();
- people.forEach(p=>{p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(clock.elapsedTime*1.8+p.phase+i*Math.PI)*.025;});});
+ const animateHuman=(p)=>{
+  const t=clock.elapsedTime*1.65+p.phase;
+  p.legs.forEach((leg,i)=>{const stride=Math.sin(t+i*Math.PI);leg.hip.rotation.x=stride*.025;leg.shin.rotation.x=Math.max(0,-stride)*.035;});
+  p.arms.forEach((arm,i)=>{arm.arm.rotation.x=Math.sin(t+i*Math.PI)*.018;arm.fore.rotation.x=.08+Math.max(0,Math.sin(t+i*Math.PI))*.025;});
+  p.group.position.y=Math.sin(t*1.15)*.008;p.group.rotation.z=Math.sin(t*.55)*.006;
+ };
+ people.forEach(animateHuman);operatorModels.forEach(animateHuman);
  if(locked){
   const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
   const speed=(sprinting?10:6)*weaponTypes[currentWeapon].move*dt;
