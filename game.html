@@ -16,6 +16,35 @@
       <header><div class="brand"><span class="brand-mark">LB</span><div><strong>OPERAÇÃO: LAST BLOCK</strong><small>PROTÓTIPO DE COMBATE · ALPHA 0.1</small></div></div><div class="round"><span>FASE DE TESTE</span><b id="timer">02:00</b></div></header>
       <section class="mission"><span class="dot"></span><span id="status">ÁREA DE OPERAÇÕES · EXPLORE A CIDADE</span></section>
       <canvas id="minimap" width="220" height="220" aria-label="Minimapa da cidade"></canvas>
+      <button id="graphics-open" type="button" aria-label="Abrir configurações gráficas">⚙ GRÁFICOS</button>
+      <section id="graphics-panel" aria-label="Configurações gráficas" hidden>
+        <div class="graphics-heading"><div><small>LAST BLOCK · VIDEO</small><h2>CONFIGURAÇÕES GRÁFICAS</h2></div><button id="graphics-close" type="button" aria-label="Fechar configurações">×</button></div>
+        <label>RESOLUÇÃO
+          <select id="graphics-resolution">
+            <option value="1024x768">1024 × 768 · 4:3 · desempenho</option>
+            <option value="1280x960" selected>1280 × 960 · 4:3 · equilibrado</option>
+            <option value="1440x1080">1440 × 1080 · 4:3 · nítido</option>
+            <option value="1920x1080">1920 × 1080 · 16:9 · Full HD</option>
+          </select>
+        </label>
+        <label>FORMATO DA TELA
+          <select id="graphics-mode">
+            <option value="stretched" selected>4:3 esticado · estilo competitivo</option>
+            <option value="bars">4:3 com barras pretas</option>
+            <option value="widescreen">16:9 widescreen</option>
+          </select>
+        </label>
+        <label>QUALIDADE
+          <select id="graphics-quality">
+            <option value="low">Baixa · mais FPS</option>
+            <option value="medium" selected>Média · recomendada</option>
+            <option value="high">Alta · melhores sombras</option>
+          </select>
+        </label>
+        <p id="graphics-info">1280 × 960 · 1,23 milhão de pixels</p>
+        <button id="graphics-reset" type="button">RESTAURAR RECOMENDADO</button>
+        <small class="graphics-note">As opções alteram a resolução interna do jogo. Não mudam a resolução do Windows.</small>
+      </section>
       <div class="crosshair"><i></i><i></i></div>
       <div class="control-hints"><span><b>W A S D</b> MOVER</span><span><b>SHIFT</b> CORRER</span><span><b>CTRL / C</b> AGACHAR</span><span><b>ESPAÇO</b> PULAR</span><span><b>BOTÃO DIREITO</b> MIRAR</span><span><b>BOTÃO ESQUERDO</b> ATIRAR</span><span><b>R</b> RECARREGAR</span><span><b>E</b> PEGAR ARMA</span></div>
       <div class="bottom-hud"><div class="stat"><small>VIDA</small><b id="health">100</b></div><div class="stat"><small>EQUIPE</small><b>POLÍCIA</b></div><div class="stat"><small>MUNIÇÃO</small><b id="ammo">30 / 90</b></div></div>
