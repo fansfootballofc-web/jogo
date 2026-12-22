@@ -157,7 +157,7 @@ for(let i=-172;i<=172;i+=8){
  const dash=new THREE.Mesh(new THREE.PlaneGeometry(3,.16),mat(0xc5b879));dash.rotation.x=-Math.PI/2;dash.position.set(0,.03,i);scene.add(dash);
  const dash2=new THREE.Mesh(new THREE.PlaneGeometry(.16,3),mat(0xc5b879));dash2.rotation.x=-Math.PI/2;dash2.position.set(i,.03,0);scene.add(dash2);
 }
-const buildingMats=[0x777c7b,0x9a8e7b,0x59666a,0x8a7770,0x777b88].map((c,i)=>new THREE.MeshStandardMaterial({map:concreteTex,color:c,roughness:.94}));
+const buildingMats=[0x777c7b,0x9a8e7b,0x59666a,0x8a7770,0x777b88].map((c,i)=>new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.045,color:c,roughness:.88,metalness:.035}));
 const buildings=[];
 function building(x,z,w,d,h,index){
  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMats[index%buildingMats.length]);
@@ -208,7 +208,60 @@ const outerPlacements=[
  [-105,108,18,17,14],[-145,108,17,18,21],[-105,145,19,17,19],[-145,145,17,18,13],
  [105,108,17,18,22],[145,108,19,17,15],[105,145,18,17,16],[145,145,17,19,20]
 ];
+
 outerPlacements.forEach((p,i)=>building(...p,placements.length+i));
+
+// PASSE DE QUALIDADE VISUAL: arquitetura com relevo, juntas, molduras e desgaste.
+// InstancedMesh mantém o custo controlado mesmo com muitos detalhes repetidos.
+const facadeTrimMat=new THREE.MeshStandardMaterial({color:0x4b5556,roughness:.78,metalness:.18});
+const facadeEdgeMat=new THREE.MeshStandardMaterial({color:0xa5a59a,roughness:.9});
+const facadeGrimeMat=new THREE.MeshStandardMaterial({color:0x353b3a,roughness:1,transparent:true,opacity:.22,depthWrite:false});
+function makeDetailInstances(geometry,material,items){
+ if(!items.length)return;
+ const mesh=new THREE.InstancedMesh(geometry,material,items.length);
+ const dummy=new THREE.Object3D();
+ items.forEach((item,i)=>{
+  dummy.position.set(item.x,item.y,item.z);
+  dummy.rotation.set(item.rx||0,item.ry||0,item.rz||0);
+  dummy.scale.set(item.sx||1,item.sy||1,item.sz||1);
+  dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+ });
+ mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);
+}
+const pilasters=[],floorBands=[],roofCaps=[],grimeMarks=[],roofUnits=[];
+placements.concat(outerPlacements).forEach((p,i)=>{
+ const [x,z,w,d,h]=p;
+ // Quinas reforçadas e juntas verticais para quebrar grandes paredes lisas.
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  pilasters.push({x:x+sx*(w/2-.13),y:h/2,z:z+sz*(d/2-.13),sx:.22,sy:h,sz:.22});
+ }
+ // Frisos horizontais entre andares nas quatro fachadas.
+ for(let y=3.1;y<h-1;y+=3.05){
+  floorBands.push({x,y,z:z+d/2+.035,sx:w-.35,sy:.075,sz:.11});
+  floorBands.push({x,y,z:z-d/2-.035,sx:w-.35,sy:.075,sz:.11});
+  floorBands.push({x:x+w/2+.035,y,z,sx:.11,sy:.075,sz:d-.35});
+  floorBands.push({x:x-w/2-.035,y,z,sx:.11,sy:.075,sz:d-.35});
+ }
+ // Platibanda de concreto na cobertura, com bordas que capturam luz.
+ roofCaps.push({x,y:h+.32,z:z+d/2,sx:w+.25,sy:.22,sz:.22});
+ roofCaps.push({x,y:h+.32,z:z-d/2,sx:w+.25,sy:.22,sz:.22});
+ roofCaps.push({x:x+w/2,y:h+.32,z,sx:.22,sy:.22,sz:d+.25});
+ roofCaps.push({x:x-w/2,y:h+.32,z,sx:.22,sy:.22,sz:d+.25});
+ // Marcas verticais discretas de escorrimento abaixo de algumas janelas.
+ for(let n=0;n<3;n++){
+  const gx=x+(n-1)*Math.min(3,w/4);
+  grimeMarks.push({x:gx,y:2.0+(i%3)*.25,z:z+d/2+.061,sx:.055,sy:1.0+(n%2)*.45,sz:.012});
+ }
+ // Caixas de ventilação e claraboias no telhado.
+ roofUnits.push({x:x-w*.2,y:h+.43,z:z-d*.18,sx:1.45,sy:.58,sz:1.05});
+ roofUnits.push({x:x+w*.22,y:h+.39,z:z+d*.18,sx:.9,sy:.48,sz:.82});
+});
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeTrimMat,pilasters);
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeEdgeMat,floorBands);
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeEdgeMat,roofCaps);
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeGrimeMat,grimeMarks);
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),urbanMetal,roofUnits);
+
 for(const axis of [-80,80]){
  const vertical=new THREE.Mesh(new THREE.PlaneGeometry(14,360),asphaltMat);
  vertical.rotation.x=-Math.PI/2;vertical.position.set(axis,.018,0);vertical.receiveShadow=true;scene.add(vertical);
@@ -704,7 +757,7 @@ function buildWeaponModel(group,type,color=0x30383c){
    cyl(.014,.018,accent,side*.108,-.055,.18,'x',10);
   }
  }
- const flash=new THREE.Group();flash.position.set(0,.025,type==='sniper'?-1.18:type==='shotgun'?-.88:type==='pistol'?-.55:type==='knife'?-.58:-.88;flash.visible=false;
+ const flash=new THREE.Group();flash.position.set(0,.025,type==='sniper'?-1.18:type==='shotgun'?-.88:type==='pistol'?-.55:type==='knife'?-.58:-.88);flash.visible=false;
  const glow=new THREE.Mesh(new THREE.SphereGeometry(.085,12,10),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.95}));glow.scale.set(.8,.8,1.8);flash.add(glow);
  const flare=new THREE.Mesh(new THREE.ConeGeometry(.1,.4,10),new THREE.MeshBasicMaterial({color:0xff9d3d,transparent:true,opacity:.72}));flare.rotation.x=-Math.PI/2;flare.position.z=-.2;flash.add(flare);
  const flashLight=new THREE.PointLight(0xffa34d,0,4,2);flashLight.position.z=-.1;flash.add(flashLight);group.add(flash);
