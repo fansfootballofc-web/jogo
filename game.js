@@ -50,6 +50,60 @@ scene.add(sun);
 const coolFill = new THREE.DirectionalLight(0x9ebbd0, .42);
 coolFill.position.set(38, 24, -42); scene.add(coolFill);
 
+const graphicsDefaults={resolution:'1280x960',mode:'stretched',quality:'medium'};
+let graphicsSettings={...graphicsDefaults};
+try{graphicsSettings={...graphicsDefaults,...JSON.parse(localStorage.getItem('lastblock_graphics')||'{}')};}catch{}
+const graphicsResolution=document.querySelector('#graphics-resolution');
+const graphicsMode=document.querySelector('#graphics-mode');
+const graphicsQuality=document.querySelector('#graphics-quality');
+const graphicsInfo=document.querySelector('#graphics-info');
+const graphicsPanel=document.querySelector('#graphics-panel');
+function applyGraphicsSettings(save=true){
+ const parts=String(graphicsSettings.resolution||'1280x960').split('x').map(Number);
+ const width=parts[0]||1280,height=parts[1]||960;
+ const ratio=width/height;
+ renderer.setPixelRatio(1);
+ renderer.setSize(width,height,false);
+ const canvas=renderer.domElement;
+ canvas.style.position='fixed';canvas.style.zIndex='0';canvas.style.display='block';
+ const mode=graphicsSettings.mode||'stretched';
+ if(mode==='stretched'){
+  canvas.style.width='100vw';canvas.style.height='100vh';canvas.style.left='0';canvas.style.top='0';
+ }else{
+  const fitRatio=mode==='bars'?4/3:16/9;
+  let cssWidth=innerWidth,cssHeight=cssWidth/fitRatio;
+  if(cssHeight>innerHeight){cssHeight=innerHeight;cssWidth=cssHeight*fitRatio;}
+  canvas.style.width=cssWidth+'px';canvas.style.height=cssHeight+'px';
+  canvas.style.left=((innerWidth-cssWidth)/2)+'px';canvas.style.top=((innerHeight-cssHeight)/2)+'px';
+ }
+ camera.aspect=ratio;camera.updateProjectionMatrix();
+ const quality=graphicsSettings.quality||'medium';
+ renderer.shadowMap.enabled=quality!=='low';
+ sun.castShadow=quality!=='low';
+ if(quality==='low'){sun.shadow.map?.dispose();sun.shadow.map=null;}
+ else{
+  const shadowSize=quality==='high'?2048:1024;
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
+  sun.shadow.needsUpdate=true;
+  renderer.shadowMap.needsUpdate=true;
+ }
+ if(graphicsResolution)graphicsResolution.value=graphicsSettings.resolution;
+ if(graphicsMode)graphicsMode.value=mode;
+ if(graphicsQuality)graphicsQuality.value=quality;
+ const pixels=width*height;
+ if(graphicsInfo)graphicsInfo.textContent=width+' × '+height+' · '+(pixels/1000000).toFixed(2).replace('.',',')+' milhão de pixels'+(mode==='stretched'?' · ESTICADO':mode==='bars'?' · BARRAS PRETAS':' · WIDESCREEN');
+ if(save){try{localStorage.setItem('lastblock_graphics',JSON.stringify(graphicsSettings));}catch{}}
+}
+const graphicsOpen=document.querySelector('#graphics-open');
+graphicsOpen?.addEventListener('click',()=>{graphicsPanel.hidden=false;});
+document.querySelector('#graphics-close')?.addEventListener('click',()=>{graphicsPanel.hidden=true;});
+graphicsResolution?.addEventListener('change',e=>{graphicsSettings.resolution=e.target.value;if(e.target.value==='1920x1080'&&graphicsSettings.mode!=='widescreen')graphicsSettings.mode='widescreen';else if(e.target.value!=='1920x1080'&&graphicsSettings.mode==='widescreen')graphicsSettings.mode='stretched';applyGraphicsSettings();});
+graphicsMode?.addEventListener('change',e=>{graphicsSettings.mode=e.target.value;if(e.target.value==='widescreen')graphicsSettings.resolution='1920x1080';else if(graphicsSettings.resolution==='1920x1080')graphicsSettings.resolution='1280x960';applyGraphicsSettings();});
+graphicsQuality?.addEventListener('change',e=>{graphicsSettings.quality=e.target.value;applyGraphicsSettings();});
+document.querySelector('#graphics-reset')?.addEventListener('click',()=>{graphicsSettings={...graphicsDefaults};applyGraphicsSettings();});
+applyGraphicsSettings(false);
+
+
 const mat = (color, roughness=.9) => new THREE.MeshStandardMaterial({color,roughness});
 // Texturas procedurais geradas no navegador: concreto, asfalto e calçada com relevo sutil.
 function noiseTexture(base, speckle, density=180){
@@ -945,7 +999,7 @@ showLobby();
 animate();
 window.__LAST_BLOCK_READY__=true;
 window.__LAST_BLOCK_BOOT_ERROR__=null;
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+addEventListener('resize',()=>{applyGraphicsSettings(false);});
 
 /* Sistema local de skins, inventário persistente e caixas cosméticas */
 const cosmeticCatalog=[
