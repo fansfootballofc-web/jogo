@@ -610,7 +610,7 @@ function createArena(index){
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(220,220),matArena(t.ground,1));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;floor.receiveShadow=true;g.add(floor);
  const roadMat=matArena(t.road,1),wallMat=matArena(t.wall,.92),dark=matArena(0x20272b,.8),colors=[0x9b493b,0x3d6874,0xb18b4b,0x465c50,0x6b647a];
  function block(x,z,w,d,h,color,kind='building'){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),matArena(color,.88,kind==='container'?.2:0));m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;g.add(m);blocks.push({x,z,w,d});
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),matArena(color,.88,kind==='container'?.2:0));m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;g.add(m);blocks.push({x,z,w,d});return m;
   if(kind==='building'){
    const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.22,d+.3),dark);roof.position.set(x,h+.1,z);g.add(roof);
    for(let y=2.3;y<h-1;y+=3)for(let side of [-1,1]){const win=new THREE.Mesh(new THREE.BoxGeometry(1.2,.85,.05),matArena(index===4?0x52a9b2:0x354d5a,.2,.2));win.position.set(x+side*(w/2+.03),y,z+d/2+.04);g.add(win);}
