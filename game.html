@@ -18,32 +18,19 @@
       <canvas id="minimap" width="220" height="220" aria-label="Minimapa da cidade"></canvas>
       <button id="graphics-open" type="button" aria-label="Abrir configurações gráficas">⚙ GRÁFICOS</button>
       <section id="graphics-panel" aria-label="Configurações gráficas" hidden>
-        <div class="graphics-heading"><div><small>LAST BLOCK · VIDEO</small><h2>CONFIGURAÇÕES GRÁFICAS</h2></div><button id="graphics-close" type="button" aria-label="Fechar configurações">×</button></div>
-        <label>RESOLUÇÃO
-          <select id="graphics-resolution">
-            <option value="1024x768">1024 × 768 · 4:3 · desempenho</option>
-            <option value="1280x960" selected>1280 × 960 · 4:3 · equilibrado</option>
-            <option value="1440x1080">1440 × 1080 · 4:3 · nítido</option>
-            <option value="1920x1080">1920 × 1080 · 16:9 · Full HD</option>
-          </select>
-        </label>
-        <label>FORMATO DA TELA
-          <select id="graphics-mode">
-            <option value="stretched" selected>4:3 esticado · estilo competitivo</option>
-            <option value="bars">4:3 com barras pretas</option>
-            <option value="widescreen">16:9 widescreen</option>
-          </select>
-        </label>
-        <label>QUALIDADE
-          <select id="graphics-quality">
-            <option value="low">Baixa · mais FPS</option>
-            <option value="medium" selected>Média · recomendada</option>
-            <option value="high">Alta · melhores sombras</option>
-          </select>
-        </label>
-        <p id="graphics-info">1280 × 960 · 1,23 milhão de pixels</p>
-        <button id="graphics-reset" type="button">RESTAURAR RECOMENDADO</button>
-        <small class="graphics-note">As opções alteram a resolução interna do jogo. Não mudam a resolução do Windows.</small>
+        <div class="graphics-heading"><div><small>LAST BLOCK · VIDEO</small><h2>CONFIGURAÇÕES GRÁFICAS</h2><p>AJUSTE CADA DETALHE DO VISUAL</p></div><button id="graphics-close" type="button" aria-label="Fechar configurações">×</button></div>
+        <div class="graphics-grid">
+          <label class="graphics-card">RESOLUÇÃO<select id="graphics-resolution"><option value="1024x768">1024 × 768 · desempenho</option><option value="1280x960">1280 × 960 · equilibrado</option><option value="1440x1080">1440 × 1080 · nítido</option><option value="1920x1080">1920 × 1080 · Full HD</option></select></label>
+          <label class="graphics-card">FORMATO DA TELA<select id="graphics-mode"><option value="stretched">4:3 esticado</option><option value="bars">4:3 com barras</option><option value="widescreen">16:9 widescreen</option></select></label>
+          <label class="graphics-card">SOMBRAS<select id="graphics-shadows"><option value="off">Desligadas</option><option value="low">Baixas</option><option value="medium">Médias</option><option value="high">Altas · suaves</option></select></label>
+          <label class="graphics-card">TEXTURAS E MATERIAIS<select id="graphics-textures"><option value="low">Baixas</option><option value="medium">Altas</option><option value="high">Ultra · maior nitidez</option></select></label>
+          <label class="graphics-card">ILUMINAÇÃO<select id="graphics-lighting"><option value="low">Baixa</option><option value="medium">Alta</option><option value="high">Ultra · cinematográfica</option></select></label>
+          <label class="graphics-card">CORES E EFEITOS<select id="graphics-effects"><option value="low">Competitivo · leve</option><option value="medium">Equilibrado</option><option value="high">Cinematográfico</option></select></label>
+          <label class="graphics-card">ESCALA DE RENDERIZAÇÃO<select id="graphics-renderScale"><option value="0.65">65% · máximo FPS</option><option value="0.8">80% · desempenho</option><option value="0.9">90% · equilibrado</option><option value="1">100% · nativo</option><option value="1.15">115% · alta definição</option><option value="1.25">125% · ultra</option></select></label>
+        </div>
+        <p id="graphics-info">1280 × 960 · escala 90%</p>
+        <div class="graphics-actions"><button id="graphics-auto" type="button">OTIMIZAR PARA MEU PC</button><button id="graphics-reset" type="button">RESTAURAR PADRÃO</button></div>
+        <small class="graphics-note">Sombras, filtragem de texturas, iluminação, exposição de cores e escala são aplicadas ao motor 3D. Opções ultra podem reduzir o FPS.</small>
       </section>
       <div class="crosshair"><i></i><i></i></div>
       <div class="control-hints"><span><b>W A S D</b> MOVER</span><span><b>SHIFT</b> CORRER</span><span><b>CTRL / C</b> AGACHAR</span><span><b>ESPAÇO</b> PULAR</span><span><b>BOTÃO DIREITO</b> MIRAR</span><span><b>BOTÃO ESQUERDO</b> ATIRAR</span><span><b>R</b> RECARREGAR</span><span><b>E</b> PEGAR ARMA</span></div>
