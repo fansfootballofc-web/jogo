@@ -192,9 +192,10 @@ for(let i=-172;i<=172;i+=8){
 }
 const buildingMats=[0x777c7b,0x9a8e7b,0x59666a,0x8a7770,0x777b88].map((c,i)=>new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.045,color:c,roughness:.88,metalness:.035}));
 const buildings=[];
+const buildingMeshes=[];
 function building(x,z,w,d,h,index){
  const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMats[index%buildingMats.length]);
- body.position.set(x,h/2,z);body.castShadow=true;body.receiveShadow=true;scene.add(body);buildings.push({x,z,w,d});
+ body.position.set(x,h/2,z);body.castShadow=true;body.receiveShadow=true;scene.add(body);buildings.push({x,z,w,d});buildingMeshes.push(body);
  const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.28,d+.3),mat(0x343b40));roof.position.set(x,h+.12,z);roof.castShadow=true;scene.add(roof);
  for(let y=2.2;y<h-1;y+=2.8) for(let side=-1;side<=1;side+=2){
   const win=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.05,.07),new THREE.MeshStandardMaterial({color:index%4===0?0x526d7a:0x263b48,metalness:.32,roughness:.2,envMapIntensity:.7}));
@@ -1284,6 +1285,21 @@ function reloadWeapon(){
  reloading=true;reloadAnim=1;const token=++reloadToken;notify('RECARREGANDO · '+def.name);
  setTimeout(()=>{if(token!==reloadToken)return;const need=def.mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();notify('RECARREGADO');},def.reloadMs);
 }
+// Marcas persistentes de impacto em fachadas, com limite para proteger o desempenho.
+const bulletImpacts=[];
+const impactHoleMat=new THREE.MeshBasicMaterial({color:0x11100e,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+const impactRimMat=new THREE.MeshStandardMaterial({color:0x37332e,roughness:1,side:THREE.DoubleSide,depthWrite:false});
+const impactDustMat=new THREE.MeshBasicMaterial({color:0x9a8d78,transparent:true,opacity:.7});
+function createWallBulletImpact(hit){
+ if(!hit||!hit.face)return;
+ const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
+ const mark=new THREE.Group();mark.position.copy(hit.point).addScaledVector(normal,.012);mark.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+ const outer=new THREE.Mesh(new THREE.CircleGeometry(.105,16),impactRimMat);outer.position.z=.001;mark.add(outer);
+ const hole=new THREE.Mesh(new THREE.CircleGeometry(.067,16),impactHoleMat);hole.position.z=.004;mark.add(hole);
+ const nick=new THREE.Mesh(new THREE.RingGeometry(.073,.095,16),new THREE.MeshBasicMaterial({color:0x171613,side:THREE.DoubleSide,transparent:true,opacity:.9}));nick.position.z=.006;mark.add(nick);
+ scene.add(mark);bulletImpacts.push({group:mark,life:32,maxLife:32});
+ if(bulletImpacts.length>90){const old=bulletImpacts.shift();scene.remove(old.group);old.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
+}
 function fireWeapon(){
  if(!locked||reloading)return;
  const now=performance.now(),def=weaponTypes[currentWeapon];
@@ -1315,6 +1331,9 @@ function fireWeapon(){
   casing.position.copy(camera.position).add(right.clone().multiplyScalar(.43)).add(up.clone().multiplyScalar(-.18));casing.quaternion.copy(camera.quaternion);scene.add(casing);
   shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.25+Math.random()).add(up.multiplyScalar(.9+Math.random()*.5)),life:7.5,bounces:0});
  }
+ // Raycast independente dos alvos: impactos em paredes deixam marcas visíveis.
+ const wallRay=new THREE.Raycaster();wallRay.setFromCamera(new THREE.Vector2(0,0),camera);wallRay.far=def.range;
+ const wallHit=wallRay.intersectObjects(buildingMeshes,false)[0];if(wallHit)createWallBulletImpact(wallHit);
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
  const directions=[];
  for(let i=0;i<def.pellets;i++){
@@ -1354,22 +1373,46 @@ function animate(){
   p.group.position.y=Math.sin(t*1.15)*.008;p.group.rotation.z=Math.sin(t*.55)*.006;
  };
 
- // Caminhada autônoma dos pedestres: seguem rotas, giram o corpo e alternam passos.
+ // Colisão compartilhada: pedestres e veículos respeitam volumes sólidos dos edifícios.
+ const blockedByBuilding=(x,z,padding=0)=>buildings.some(b=>Math.abs(x-b.x)<b.w/2+padding&&Math.abs(z-b.z)<b.d/2+padding);
+ const insideStreetBounds=(x,z)=>Math.abs(x)<176&&Math.abs(z)<176;
+ // Pedestres só avançam quando todo o próximo passo está livre; nunca atravessam paredes.
  pedestrians.forEach(p=>{
   const target=p.npcRoute[p.npcTarget],dx=target.x-p.group.position.x,dz=target.z-p.group.position.z;
   const distance=Math.hypot(dx,dz);
-  if(distance<.55)p.npcTarget=(p.npcTarget+1)%p.npcRoute.length;
-  else{
-   const step=Math.min(distance,p.npcSpeed*dt);
-   p.group.position.x+=dx/distance*step;p.group.position.z+=dz/distance*step;
-   p.group.rotation.y=Math.atan2(dx,dz);
+  if(distance<.65){p.npcTarget=(p.npcTarget+1)%p.npcRoute.length;return;}
+  const step=Math.min(distance,p.npcSpeed*dt),nx=p.group.position.x+dx/distance*step,nz=p.group.position.z+dz/distance*step;
+  if(insideStreetBounds(nx,nz)&&!blockedByBuilding(nx,nz,.48)){
+   p.group.position.x=nx;p.group.position.z=nz;p.group.rotation.y=Math.atan2(dx,dz);
+  }else{
+   // Se um trajeto for obstruído, tenta contornar por um dos lados antes de escolher outro waypoint.
+   const sideA={x:p.group.position.x+(-dz/distance)*step,z:p.group.position.z+(dx/distance)*step};
+   const sideB={x:p.group.position.x+(dz/distance)*step,z:p.group.position.z+(-dx/distance)*step};
+   const detour=[sideA,sideB].find(q=>insideStreetBounds(q.x,q.z)&&!blockedByBuilding(q.x,q.z,.48));
+   if(detour){p.group.position.x=detour.x;p.group.position.z=detour.z;p.group.rotation.y=Math.atan2(detour.x-p.group.position.x,detour.z-p.group.position.z);}
+   else p.npcTarget=(p.npcTarget+1)%p.npcRoute.length;
   }
  });
+ // Veículos verificam a área ocupada à frente; ao encontrar um prédio, freiam e retornam pela via.
+ // Atualiza vida das marcas de tiro; fade suave antes de remover.
+ for(let i=bulletImpacts.length-1;i>=0;i--){
+  const impact=bulletImpacts[i];impact.life-=dt;
+  const opacity=THREE.MathUtils.clamp(impact.life/impact.maxLife,0,1);
+  impact.group.children.forEach(mesh=>{if(mesh.material.transparent)mesh.material.opacity=opacity;});
+  if(impact.life<=0){scene.remove(impact.group);impact.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});bulletImpacts.splice(i,1);}
+ }
  traffic.forEach(car=>{
-  car.position+=car.speed*dt;
-  if(car.position>168)car.position=-168;if(car.position< -168)car.position=168;
-  if(car.axis==='z')car.group.position.z=car.position;else car.group.position.x=car.position;
-  car.wheels.forEach(w=>{w.rotation.x+=car.speed*dt*1.8;});
+  const next=car.position+car.speed*dt;
+  const nx=car.axis==='z'?car.lane:next,nz=car.axis==='z'?next:car.lane;
+  if(blockedByBuilding(nx,nz,2.55)){
+   car.speed*=-1;
+   car.group.rotation.y=car.axis==='x'?(car.speed>0?Math.PI/2:-Math.PI/2):(car.speed>0?0:Math.PI);
+  }else{
+   car.position=next;
+   if(car.position>168)car.position=-168;if(car.position< -168)car.position=168;
+   if(car.axis==='z')car.group.position.z=car.position;else car.group.position.x=car.position;
+  }
+  car.wheels.forEach(w=>{w.rotation.x+=Math.abs(car.speed)*dt*1.8;});
  });
  people.forEach(animateHuman);operatorModels.forEach(animateHuman);
  pedestrians.forEach(p=>{
