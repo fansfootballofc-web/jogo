@@ -242,7 +242,16 @@ function buildWeaponModel(group,type,color=0x30383c){
  }
  group.userData.weaponType=type;group.userData.skinColor=color;
 }
-buildWeaponModel(gun,currentWeapon);scene.add(camera);
+buildWeaponModel(gun,currentWeapon);
+const arms=new THREE.Group();camera.add(arms);
+const sleeveMat=mat(0x303b37,.92),gloveMat=mat(0x202725,.85);
+for(const side of [-1,1]){
+ const forearm=new THREE.Mesh(new THREE.BoxGeometry(.17,.19,.52),sleeveMat);
+ forearm.position.set(.32+side*.17,-.48,-.34);forearm.rotation.x=-.18;forearm.rotation.z=side*.16;arms.add(forearm);
+ const glove=new THREE.Mesh(new THREE.BoxGeometry(.16,.13,.18),gloveMat);
+ glove.position.set(.32+side*.12,-.39,-.55);arms.add(glove);
+}
+scene.add(camera);
 function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name;}
 const pickupHint=document.createElement('div');pickupHint.id='pickup-hint';pickupHint.style.cssText='position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:10px 16px;background:#101a1ddd;border:1px solid #c5f36b;color:#fff;font:700 13px sans-serif;letter-spacing:1px;display:none;z-index:12;pointer-events:none';root.appendChild(pickupHint);
 const worldPickups=[];
@@ -264,7 +273,7 @@ function pickupWeapon(){
  scene.remove(p.group);worldPickups.splice(worldPickups.indexOf(p),1);
  buildWeaponModel(gun,currentWeapon,inventoryWeaponSkinColor());updateAmmoHud();
  // A arma anterior fica no chão para permitir troca física.
- if(old!==currentWeapon)createWorldWeapon(old,camera.position.x+Math.sin(camera.rotation.y)*1.5,camera.position.z+Math.cos(camera.rotation.y)*1.5);
+ if(old!==currentWeapon)createWorldWeapon(old,camera.position.x-Math.sin(camera.rotation.y)*1.5,camera.position.z-Math.cos(camera.rotation.y)*1.5);
  notify('ARMA RECOLHIDA · '+weaponTypes[currentWeapon].name);
 }
 function inventoryWeaponSkinColor(){const skin=typeof cosmeticCatalog!=='undefined'?cosmeticCatalog.find(s=>s.id===inventory?.equipped?.weapon):null;return skin?.color||0x30383c;}
