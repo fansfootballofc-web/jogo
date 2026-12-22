@@ -260,7 +260,7 @@ makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeTrimMat,pilasters);
 makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeEdgeMat,floorBands);
 makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeEdgeMat,roofCaps);
 makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeGrimeMat,grimeMarks);
-makeDetailInstances(new THREE.BoxGeometry(1,1,1),urbanMetal,roofUnits);
+makeDetailInstances(new THREE.BoxGeometry(1,1,1),facadeTrimMat,roofUnits);
 
 for(const axis of [-80,80]){
  const vertical=new THREE.Mesh(new THREE.PlaneGeometry(14,360),asphaltMat);
