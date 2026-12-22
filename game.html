@@ -48,7 +48,7 @@
   };
   window.addEventListener('error',function(e){if(!window.__LAST_BLOCK_READY__)showBootError('Erro de inicialização: '+(e.message||'falha desconhecida'));});
   window.addEventListener('unhandledrejection',function(e){if(!window.__LAST_BLOCK_READY__)showBootError('Falha ao carregar o motor 3D: '+(e.reason&&e.reason.message||e.reason||'erro desconhecido'));});
-  setTimeout(function(){if(!window.__LAST_BLOCK_READY__)showBootError('O motor 3D não respondeu. Isso pode ser bloqueio do WebGL ou falha ao baixar a biblioteca 3D.');},12000);
+  setTimeout(function(){if(!window.__LAST_BLOCK_READY__)showBootError('O motor 3D não respondeu após 30 segundos. Verifique se o navegador permite WebGL e se os servidores da biblioteca 3D estão acessíveis.');},30000);
 })();
 </script>
 

@@ -1,11 +1,19 @@
 let THREE;
+const importWithTimeout=(url,ms)=>Promise.race([
+ import(url),
+ new Promise((_,reject)=>setTimeout(()=>reject(new Error('Tempo esgotado ao baixar '+url)),ms))
+]);
 try {
- THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+ THREE = await importWithTimeout('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',8000);
 } catch (primaryError) {
  console.warn('CDN principal indisponível; tentando servidor alternativo.',primaryError);
- THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+ try {
+  THREE = await importWithTimeout('https://unpkg.com/three@0.160.0/build/three.module.js',12000);
+ } catch (fallbackError) {
+  window.__LAST_BLOCK_BOOT_ERROR__='Não foi possível baixar Three.js. Principal: '+(primaryError.message||primaryError)+' | Alternativo: '+(fallbackError.message||fallbackError);
+  throw fallbackError;
+ }
 }
-
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x293d50);
