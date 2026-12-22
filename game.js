@@ -26,7 +26,7 @@ const sky=new THREE.Mesh(skyGeometry,new THREE.MeshBasicMaterial({vertexColors:t
 const camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .08, 620);
 camera.position.set(0, 1.7, 24);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -34,37 +34,46 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.1;
 renderer.info.autoReset = true;
 renderer.domElement.id='game-canvas';
 root.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.25));
-scene.add(new THREE.AmbientLight(0x87949a, .22));
-const sun = new THREE.DirectionalLight(0xffe4c2, 2.65);
+// Iluminação cinematográfica tática: luz solar quente, preenchimento frio e sombras suaves.
+scene.add(new THREE.HemisphereLight(0xdce8f2, 0x30383b, 1.15));
+scene.add(new THREE.AmbientLight(0x87949a, .28));
+const sun = new THREE.DirectionalLight(0xffe4c2, 2.9);
 sun.position.set(-35, 65, 30); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-190; sun.shadow.camera.right=190; sun.shadow.camera.top=190; sun.shadow.camera.bottom=-190;
 sun.shadow.bias=-0.00018; sun.shadow.normalBias=0.025;
 scene.add(sun);
+const coolFill = new THREE.DirectionalLight(0x9ebbd0, .42);
+coolFill.position.set(38, 24, -42); scene.add(coolFill);
 
 const mat = (color, roughness=.9) => new THREE.MeshStandardMaterial({color,roughness});
 // Texturas procedurais geradas no navegador: concreto, asfalto e calçada com relevo sutil.
 function noiseTexture(base, speckle, density=180){
  const c=document.createElement('canvas');c.width=c.height=512;
  const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
+ // Grãos em várias escalas, manchas de desgaste e riscos finos de superfície.
  for(let i=0;i<density*18;i++){
-  const x=Math.random()*512,y=Math.random()*512,r=Math.random()*1.8+.25;
-  ctx.globalAlpha=Math.random()*.16;ctx.fillStyle=speckle;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  const x=Math.random()*512,y=Math.random()*512,r=Math.random()*2.1+.2;
+  ctx.globalAlpha=Math.random()*.2;ctx.fillStyle=speckle;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+ }
+ for(let i=0;i<Math.max(24,density/2);i++){
+  const x=Math.random()*512,y=Math.random()*512,len=3+Math.random()*24;
+  ctx.globalAlpha=.025+Math.random()*.055;ctx.strokeStyle=speckle;ctx.lineWidth=.35+Math.random()*.65;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*len,y+len);ctx.stroke();
  }
  ctx.globalAlpha=1;
- const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
 const concreteTex=noiseTexture('#777a78','#d5d0c5',90);
 const asphaltTex=noiseTexture('#25292c','#858585',170);
 const pavementTex=noiseTexture('#777b78','#d9d6ce',120);
-const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.055,color:0xffffff,roughness:1});
-const asphaltMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.035,color:0xffffff,roughness:.96});
-const pavementMat=new THREE.MeshStandardMaterial({map:pavementTex,bumpMap:pavementTex,bumpScale:.045,color:0xffffff,roughness:1});
+const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,bumpMap:concreteTex,bumpScale:.075,color:0xffffff,roughness:1});
+const asphaltMat=new THREE.MeshStandardMaterial({map:asphaltTex,bumpMap:asphaltTex,bumpScale:.05,color:0xffffff,roughness:.97});
+const pavementMat=new THREE.MeshStandardMaterial({map:pavementTex,bumpMap:pavementTex,bumpScale:.06,color:0xffffff,roughness:1});
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(360,360),new THREE.MeshStandardMaterial({map:noiseTexture('#626762','#a1a08e',100),roughness:1}));
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 const road = new THREE.Mesh(new THREE.PlaneGeometry(18,360),asphaltMat);
