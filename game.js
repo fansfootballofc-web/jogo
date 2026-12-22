@@ -539,6 +539,7 @@ const weaponTypes={
  sniper:{name:'RIFLE DE PRECISÃO',mag:5,reserve:20,damage:100,rate:1050,reloadMs:2300,spread:.002,pellets:1,range:190,move:.78,mode:'semi',kind:'sniper'}
 };
 let currentWeapon='pistol',ammo=15,reserveAmmo=60,reloading=false,reloadToken=0,isFiring=false;
+let aiming=false,crouchToggle=false,verticalVelocity=0,grounded=true,eyeHeight=1.7;
 function buildWeaponModel(group,type,color=0x30383c){
  while(group.children.length){const child=group.children.pop();child.geometry?.dispose?.();}
  const dark=mat(color,.48),metal=mat(0x171d20,.34),accent=mat(0x59645f,.55);
@@ -810,9 +811,14 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyE'&&locked)pickupWeapon();
  if(e.code==='KeyR')reloadWeapon();
-});
+ if(e.code==='KeyC'&&locked)crouchToggle=!crouchToggle;
+ if(e.code==='Space'&&locked&&grounded){e.preventDefault();verticalVelocity=6.4;grounded=false;}
+$1
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));});
+document.addEventListener('contextmenu',e=>{if(locked)e.preventDefault();});
+document.addEventListener('mousedown',e=>{if(locked&&e.button===2){aiming=true;document.body.classList.add('is-aiming');}});
+document.addEventListener('mouseup',e=>{if(e.button===2){aiming=false;document.body.classList.remove('is-aiming');}});
 function reloadWeapon(){
  const def=weaponTypes[currentWeapon];
  if(reloading||ammo>=def.mag||reserveAmmo<=0){if(reserveAmmo<=0)notify('SEM MUNIÇÃO RESERVA');return;}
@@ -837,7 +843,8 @@ function fireWeapon(){
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
  const directions=[];
  for(let i=0;i<def.pellets;i++){
-  const spread=def.spread;
+  const movingPenalty=(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)?1.35:1;
+  const spread=def.spread*(aiming?.38:1)*movingPenalty*((keys.ControlLeft||keys.ControlRight||crouchToggle)?.82:1);
   directions.push(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread));
  }
  let hitAny=false;
@@ -857,7 +864,7 @@ function fireWeapon(){
 }
 document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;isFiring=true;fireWeapon();});
 document.addEventListener('mouseup',e=>{if(e.button===0)isFiring=false;});
-document.addEventListener('pointerlockchange',()=>{if(!locked)isFiring=false;});
+document.addEventListener('pointerlockchange',()=>{if(!locked){isFiring=false;aiming=false;document.body.classList.remove('is-aiming');}});
 const clock=new THREE.Clock();
 const baseFov=78;
 function collides(pos){return Math.abs(pos.x)>activeMapSize/2-2||Math.abs(pos.z)>activeMapSize/2-2||buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&Math.abs(pos.z-b.z)<b.d/2+1.1)}
@@ -873,8 +880,9 @@ function animate(){
  };
  people.forEach(animateHuman);operatorModels.forEach(animateHuman);
  if(locked){
-  const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
-  const speed=(sprinting?10:6)*weaponTypes[currentWeapon].move*dt;
+  const crouching=!!(keys.ControlLeft||keys.ControlRight||crouchToggle);
+  const sprinting=!!((keys.ShiftLeft||keys.ShiftRight)&&!crouching&&!aiming);
+  const speed=(crouching?3.15:sprinting?10:aiming?4.1:6)*weaponTypes[currentWeapon].move*dt;
   const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));
   const right=new THREE.Vector3(Math.cos(camera.rotation.y),0,-Math.sin(camera.rotation.y));
   const move=new THREE.Vector3();
@@ -882,8 +890,11 @@ function animate(){
   const moving=move.lengthSq()>.0001;
   if(moving){move.normalize().multiplyScalar(speed);const next=camera.position.clone().add(move);if(!collides(next))camera.position.copy(next);else{const nx=camera.position.clone().add(new THREE.Vector3(move.x,0,0));const nz=camera.position.clone().add(new THREE.Vector3(0,0,move.z));if(!collides(nx))camera.position.x=nx.x;if(!collides(nz))camera.position.z=nz.z;}}
   if(moving)moveBob+=dt*(sprinting?13:9);else moveBob*=Math.max(0,1-dt*8);
-  camera.position.y=1.7+(moving?Math.abs(Math.sin(moveBob))*(sprinting?.075:.038):0);
-  const targetFov=sprinting&&moving?baseFov+5:baseFov;camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);camera.updateProjectionMatrix();
+  const targetEye=crouching?1.12:1.7;eyeHeight=THREE.MathUtils.damp(eyeHeight,targetEye,14,dt);
+  verticalVelocity-=18*dt;camera.position.y+=verticalVelocity*dt;
+  const floorY=eyeHeight+(moving?Math.abs(Math.sin(moveBob))*(sprinting?.075:.038):0);
+  if(camera.position.y<=floorY){camera.position.y=floorY;verticalVelocity=0;grounded=true;}else grounded=false;
+  const targetFov=aiming?(currentWeapon==='sniper'?25:48):(sprinting&&moving?baseFov+5:baseFov);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,aiming?15:7,dt);camera.updateProjectionMatrix();
   elapsed=Math.max(0,elapsed-dt);const mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
   if(elapsed===0)document.querySelector('#status').textContent='TEMPO DE TREINO ENCERRADO';
  }
@@ -891,7 +902,9 @@ function animate(){
  const swayTarget=movingNow?Math.sin(moveBob*.5)*.012:0;weaponSway=THREE.MathUtils.damp(weaponSway,swayTarget,8,dt);
  weaponKick=THREE.MathUtils.damp(weaponKick,0,13,dt);weaponSideKick=THREE.MathUtils.damp(weaponSideKick,0,11,dt);
  reloadAnim=THREE.MathUtils.damp(reloadAnim,0,2.8,dt);swapAnim=THREE.MathUtils.damp(swapAnim,0,9,dt);
- gun.position.set(gunHome.x+weaponSway+weaponSideKick,gunHome.y-Math.abs(Math.sin(moveBob))*(movingNow?.012:0)-reloadAnim*.13+swapAnim*.16,gunHome.z+weaponKick+swapAnim*.2);
+ const aimOffset=aiming?1:0;
+ const desiredGunX=THREE.MathUtils.lerp(gunHome.x,.04,aimOffset),desiredGunY=THREE.MathUtils.lerp(gunHome.y,-.19,aimOffset),desiredGunZ=THREE.MathUtils.lerp(gunHome.z,-.42,aimOffset);
+ gun.position.set(desiredGunX+weaponSway*(1-aimOffset*.85)+weaponSideKick,desiredGunY-Math.abs(Math.sin(moveBob))*(movingNow?.012:0)-reloadAnim*.13+swapAnim*.16,desiredGunZ+weaponKick+swapAnim*.2);
  gun.rotation.set(-weaponKick*.8-reloadAnim*.22,weaponSideKick*.7,weaponSideKick*1.8+reloadAnim*.18);
  arms.position.y=-reloadAnim*.12+Math.sin(moveBob)*.008;
  flashTime=Math.max(0,flashTime-dt);if(flashTime===0&&gun.userData.flash){gun.userData.flash.visible=false;gun.userData.flashLight.intensity=0;}

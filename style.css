@@ -189,3 +189,11 @@ body.lobby-mode #return-lobby{display:none!important}
 .game-page.game-started #start-screen{display:none!important;visibility:hidden!important;pointer-events:none!important}
 .game-page #start-screen{z-index:80!important}
 .game-page .game-entry #start{position:relative;z-index:100;pointer-events:auto!important;cursor:pointer!important}
+
+/* Controles FPS táticos */
+.control-hints{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(900px,90vw);z-index:15;pointer-events:none;opacity:.82}
+.control-hints span{padding:6px 9px;background:#091117cc;border:1px solid #a9c66b55;color:#c7d0d4;font:600 9px/1.2 Arial,sans-serif;letter-spacing:.7px;white-space:nowrap}
+.control-hints b{color:#c5f36b;margin-right:4px}
+body.is-aiming .crosshair{transform:translate(-50%,-50%) scale(.55)}
+body.is-aiming .crosshair i{box-shadow:0 0 4px #fff}
+@media(max-width:700px){.control-hints{bottom:100px;gap:4px}.control-hints span{font-size:8px;padding:5px 6px}}
