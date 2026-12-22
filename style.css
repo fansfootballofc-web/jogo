@@ -19,3 +19,23 @@ header{border-bottom:1px solid rgba(255,255,255,.045)}
 .panel{border-top:2px solid var(--lime);background:linear-gradient(145deg,rgba(16,25,32,.97),rgba(6,11,16,.97));}
 .panel button{box-shadow:0 5px 18px rgba(197,243,107,.13);transition:transform .16s,filter .16s}
 .panel button:hover{transform:translateY(-1px);filter:brightness(1.08)}
+
+/* HUD tático refinado: leitura rápida, contraste e profundidade cinematográfica. */
+:root{--lime:#c7e879;--panel:rgba(7,12,17,.82);--line:rgba(220,231,228,.16)}
+header{height:82px;padding:15px 30px;background:linear-gradient(180deg,rgba(3,7,10,.94),rgba(3,7,10,.28))}
+.brand-mark{border-color:#c7e879;color:#c7e879;border-radius:2px;transform:skew(-9deg);font-size:21px}
+.brand strong{font-size:21px;letter-spacing:2px}.brand small{font-size:8px;letter-spacing:2.3px}
+.round b{font-size:29px;color:#f0f2e8}
+.mission{top:100px;left:30px;background:rgba(5,10,14,.72);border-left:3px solid #c7e879;letter-spacing:1.6px}
+#minimap{top:96px;right:30px;width:204px;height:204px;border:1px solid rgba(199,232,121,.75);border-radius:2px;box-shadow:0 12px 35px #0009,inset 0 0 24px #0007}
+.bottom-hud{left:30px;bottom:28px;gap:7px}
+.stat{min-width:112px;padding:11px 15px;background:linear-gradient(135deg,rgba(7,13,18,.9),rgba(13,20,25,.72));border:1px solid rgba(255,255,255,.12);border-left:3px solid #c7e879}
+.stat small{font-size:8px;letter-spacing:2px}.stat b{font-size:24px}
+#weapon-name{right:30px!important;bottom:32px!important;padding:12px 16px;background:linear-gradient(90deg,transparent,rgba(5,10,14,.86));border-right:3px solid #c7e879;letter-spacing:2px!important}
+#pickup-hint{bottom:17%!important;background:rgba(5,11,15,.9)!important;border:1px solid rgba(199,232,121,.65)!important;box-shadow:0 8px 30px #0008;letter-spacing:1.5px!important}
+.crosshair{filter:drop-shadow(0 1px 2px #000);transition:transform .08s}
+.overlay{background:linear-gradient(90deg,rgba(3,7,10,.94),rgba(3,7,10,.54) 55%,rgba(3,7,10,.25)),radial-gradient(ellipse at 72% 48%,transparent,rgba(0,0,0,.38));backdrop-filter:blur(5px)}
+.panel{width:min(610px,calc(100% - 36px));padding:40px 46px;border:1px solid rgba(199,232,121,.24);border-left:3px solid #c7e879;box-shadow:0 30px 100px #000b}
+.panel h1{font-size:clamp(48px,7.5vw,76px);letter-spacing:-1px}.panel h1 em{color:#c7e879}
+.panel button{background:#c7e879;letter-spacing:2px}
+@media(max-width:600px){header{padding:12px}.brand strong{font-size:15px}#minimap{top:112px;right:10px;width:136px;height:136px}.bottom-hud{left:10px;bottom:12px}.stat{min-width:78px;padding:8px}#weapon-name{right:10px!important;bottom:18px!important}.panel{padding:28px 24px}}
