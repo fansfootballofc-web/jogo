@@ -209,12 +209,66 @@ function createOperator(def,x,z,index){
 }
 [[-4,-7],[4,-7],[-7,7],[7,7],[-12,-1],[12,1]].forEach((p,i)=>createOperator(operatorRoster[i],p[0],p[1],i));
 
-const gun=new THREE.Group();
-const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.7),mat(0x20272a));gun.add(gunBody);
-const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.55,8),mat(0x111619));barrel.rotation.x=Math.PI/2;barrel.position.z=-.55;gun.add(barrel);
-gun.position.set(.32,-.28,-.58);camera.add(gun);scene.add(camera);
-
-const keys={};let locked=false,ammo=30,health=100,elapsed=120,lastShot=0;
+// Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
+const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
+const weaponTypes={
+ pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:260,kind:'pistol'},
+ rifle:{name:'FUZIL',mag:30,reserve:90,damage:28,rate:125,kind:'rifle'},
+ smg:{name:'SUBMETRALHADORA',mag:35,reserve:105,damage:21,rate:85,kind:'smg'},
+ shotgun:{name:'ESCOPETA',mag:8,reserve:32,damage:14,rate:650,kind:'shotgun'},
+ sniper:{name:'PRECISÃO',mag:5,reserve:20,damage:100,rate:900,kind:'sniper'}
+};
+let currentWeapon='pistol',ammo=15,reserveAmmo=60;
+function buildWeaponModel(group,type,color=0x30383c){
+ while(group.children.length){const child=group.children.pop();child.geometry?.dispose?.();}
+ const dark=mat(color,.48),metal=mat(0x171d20,.34),accent=mat(0x59645f,.55);
+ const part=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;group.add(o);return o;};
+ const def=weaponTypes[type];
+ if(type==='pistol'){
+  part(new THREE.BoxGeometry(.15,.17,.43),dark,0,0,0);
+  part(new THREE.BoxGeometry(.11,.27,.14),accent,0,-.19,.08);
+  part(new THREE.CylinderGeometry(.025,.025,.28,8),metal,0,.015,-.31).rotation.x=Math.PI/2;
+ }else if(type==='shotgun'){
+  part(new THREE.BoxGeometry(.17,.16,.85),dark,0,0,0);
+  part(new THREE.CylinderGeometry(.035,.035,.82,10),metal,0,.045,-.55).rotation.x=Math.PI/2;
+  part(new THREE.BoxGeometry(.18,.14,.3),accent,0,-.12,.42);
+ }else{
+  const length=type==='sniper'?1.12:.78;
+  part(new THREE.BoxGeometry(.18,.17,length),dark,0,0,0);
+  part(new THREE.CylinderGeometry(.035,.035,type==='sniper'?.72:.48,10),metal,0,.025,-length*.68).rotation.x=Math.PI/2;
+  part(new THREE.BoxGeometry(.12,.28,.2),accent,0,-.19,.13);
+  part(new THREE.BoxGeometry(type==='sniper'?.28:.22,.12,.18),metal,0,.15,-.05);
+  if(type==='sniper')part(new THREE.CylinderGeometry(.065,.065,.28,10),accent,0,.14,-.04).rotation.x=Math.PI/2;
+ }
+ group.userData.weaponType=type;group.userData.skinColor=color;
+}
+buildWeaponModel(gun,currentWeapon);scene.add(camera);
+function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name;}
+const pickupHint=document.createElement('div');pickupHint.id='pickup-hint';pickupHint.style.cssText='position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:10px 16px;background:#101a1ddd;border:1px solid #c5f36b;color:#fff;font:700 13px sans-serif;letter-spacing:1px;display:none;z-index:12;pointer-events:none';root.appendChild(pickupHint);
+const worldPickups=[];
+function createWorldWeapon(type,x,z){
+ const g=new THREE.Group();g.position.set(x,.34,z);g.rotation.x=-Math.PI/2;g.rotation.z=Math.PI/2;
+ buildWeaponModel(g,type);g.scale.setScalar(1.05);scene.add(g);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.035,6,24),new THREE.MeshBasicMaterial({color:0xc5f36b}));ring.rotation.x=Math.PI/2;ring.position.y=-.25;g.add(ring);
+ worldPickups.push({group:g,type,ring});
+}
+createWorldWeapon('rifle',-3,18);createWorldWeapon('smg',4,17);createWorldWeapon('shotgun',-5,30);createWorldWeapon('sniper',6,31);
+function nearestPickup(){
+ let best=null,dist=2.8;
+ for(const p of worldPickups){const d=Math.hypot(camera.position.x-p.group.position.x,camera.position.z-p.group.position.z);if(d<dist){dist=d;best=p;}}
+ return best;
+}
+function pickupWeapon(){
+ const p=nearestPickup();if(!p){notify('NENHUMA ARMA AO ALCANCE');return;}
+ const old=currentWeapon;currentWeapon=p.type;ammo=weaponTypes[currentWeapon].mag;reserveAmmo=weaponTypes[currentWeapon].reserve;
+ scene.remove(p.group);worldPickups.splice(worldPickups.indexOf(p),1);
+ buildWeaponModel(gun,currentWeapon,inventoryWeaponSkinColor());updateAmmoHud();
+ // A arma anterior fica no chão para permitir troca física.
+ if(old!==currentWeapon)createWorldWeapon(old,camera.position.x+Math.sin(camera.rotation.y)*1.5,camera.position.z+Math.cos(camera.rotation.y)*1.5);
+ notify('ARMA RECOLHIDA · '+weaponTypes[currentWeapon].name);
+}
+function inventoryWeaponSkinColor(){const skin=typeof cosmeticCatalog!=='undefined'?cosmeticCatalog.find(s=>s.id===inventory?.equipped?.weapon):null;return skin?.color||0x30383c;}
+const keys={};let locked=false,health=100,elapsed=120,lastShot=0;
 const miniCanvas=document.querySelector('#minimap');
 const miniCtx=miniCanvas.getContext('2d');
 function drawMinimap(){
@@ -241,10 +295,13 @@ const start=document.querySelector('#start-screen'),toast=document.querySelector
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
 document.querySelector('#start').addEventListener('click',()=>renderer.domElement.requestPointerLock());
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;start.style.display=locked?'none':'grid';});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyR'&&ammo<30){ammo=30;document.querySelector('#ammo').textContent=ammo+' / 90';notify('CARREGADOR RECARREGADO')}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
+ if(e.code==='KeyE'&&locked)pickupWeapon();
+ if(e.code==='KeyR'&&ammo<weaponTypes[currentWeapon].mag){const need=weaponTypes[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;updateAmmoHud();notify(take?'RECARREGANDO':'SEM RESERVA');}
+});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));});
-document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;const now=performance.now();if(now-lastShot<170)return;lastShot=now;if(ammo<=0){notify('SEM MUNIÇÃO · PRESSIONE R');return}ammo--;document.querySelector('#ammo').textContent=ammo+' / 90';const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hit=ray.intersectObjects(people.flatMap(p=>p.hitboxes),false)[0];if(hit){const person=people.find(p=>p.hitboxes.includes(hit.object));if(person){scene.remove(person.group);people.splice(people.indexOf(person),1);notify('ALVO NEUTRALIZADO')}}else notify('DISPARO');gun.position.z=-.48;setTimeout(()=>gun.position.z=-.58,65);});
+document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;const now=performance.now(),def=weaponTypes[currentWeapon];if(now-lastShot<def.rate)return;lastShot=now;if(ammo<=0){notify('SEM MUNIÇÃO · PRESSIONE R');return}ammo--;updateAmmoHud();const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hit=ray.intersectObjects(people.flatMap(p=>p.hitboxes),false)[0];if(hit){const person=people.find(p=>p.hitboxes.includes(hit.object));if(person){scene.remove(person.group);people.splice(people.indexOf(person),1);notify('ALVO NEUTRALIZADO · '+def.name)}}else notify('DISPARO');gun.position.z=-.48;setTimeout(()=>gun.position.z=-.58,65);});
 const clock=new THREE.Clock();
 function collides(pos){return buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&Math.abs(pos.z-b.z)<b.d/2+1.1)}
 function animate(){
@@ -261,6 +318,8 @@ function animate(){
   elapsed=Math.max(0,elapsed-dt);const mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
   if(elapsed===0)document.querySelector('#status').textContent='TEMPO DE TREINO ENCERRADO';
  }
+ const nearby=locked?nearestPickup():null;pickupHint.style.display=nearby?'block':'none';if(nearby)pickupHint.textContent='[ E ] PEGAR '+weaponTypes[nearby.type].name;
+ worldPickups.forEach((p,i)=>{p.group.position.y=.34+Math.sin(clock.elapsedTime*2+i)*.08;p.group.rotation.y=Math.sin(clock.elapsedTime*.7+i)*.12;});
  drawMinimap();renderer.render(scene,camera);
 }
 animate();
@@ -305,4 +364,4 @@ function renderArsenal(){
 document.querySelectorAll('.arsenal-tab').forEach(b=>b.addEventListener('click',()=>{arsenalTab=b.dataset.tab;document.querySelectorAll('.arsenal-tab').forEach(x=>x.classList.toggle('active',x===b));const crates=arsenalTab==='crates';arsenalContent.hidden=crates;crateContent.hidden=!crates;if(!crates)renderArsenal();}));
 document.querySelector('#equip-skin').addEventListener('click',()=>{if(!highlightedSkin)return;inventory.equipped[arsenalTab]=highlightedSkin;saveInventory();applyCosmetics();renderArsenal();notify('SKIN EQUIPADA');});
 document.querySelector('#open-crate').addEventListener('click',()=>{if(inventory.crates<=0){document.querySelector('#crate-result').textContent='Você não tem caixas disponíveis.';return;}inventory.crates--;const pool=cosmeticCatalog.filter(s=>!inventory.owned.includes(s.id));const item=(pool.length?pool:cosmeticCatalog)[Math.floor(Math.random()*(pool.length?pool.length:cosmeticCatalog.length))];if(!inventory.owned.includes(item.id)){inventory.owned.push(item.id);document.querySelector('#crate-result').textContent='ITEM RECEBIDO: '+item.name+' · '+item.rarity;}else{document.querySelector('#crate-result').textContent='REPETIDA: '+item.name+' · convertida em crédito demonstrativo.';}saveInventory();});
-saveInventory();renderArsenal();
+saveInventory();renderArsenal();updateAmmoHud();
