@@ -885,9 +885,11 @@ async function upgradeCharactersWithRiggedModels(){
    import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js')
   ]);
   const loader=new GLTFLoader();
+  // Modelos externos Grab3D: soldados realistas, rig humanoide e ciclos walk/run.
+  // Os dois arquivos são CC0 e podem ser usados em projetos comerciais.
   const [maleResult,femaleResult]=await Promise.allSettled([
-   loader.loadAsync('https://models.codelove.in/models/military-male-01.glb'),
-   loader.loadAsync('https://models.codelove.in/models/military-female-02.glb')
+   loader.loadAsync('https://grab3d.com/dl/soldier-rigged/soldier-rigged.glb'),
+   loader.loadAsync('https://grab3d.com/dl/female-soldier-rigged/female-soldier-rigged.glb')
   ]);
   const male=maleResult.status==='fulfilled'?maleResult.value:null;
   const female=femaleResult.status==='fulfilled'?femaleResult.value:null;
@@ -900,14 +902,8 @@ async function upgradeCharactersWithRiggedModels(){
    model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
    model.traverse(o=>{
     if(!o.isMesh)return;
-    o.castShadow=true;o.receiveShadow=true;
-    const tint=m=>{
-     if(!m||!m.clone)return m;
-     const material=m.clone(),name=(material.name||'').toLowerCase();
-     if(/cloth|uniform|shirt|pants|fabric|vest|jacket/.test(name)&&material.color)material.color.lerp(new THREE.Color(person.def.primary),.2);
-     return material;
-    };
-    o.material=Array.isArray(o.material)?o.material.map(tint):tint(o.material);
+    o.castShadow=false;o.receiveShadow=true;
+    if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});}
    });
    person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
    const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
@@ -922,9 +918,11 @@ async function upgradeCharactersWithRiggedModels(){
    }
    person.group.userData.rigged=true;
   };
-  people.forEach((p,i)=>applyModel(p,(i%3===1?female:male)||female||male));
-  operatorModels.forEach(p=>applyModel(p,(p.def.name==='MAYA'?female:male)||male||female));
-  console.info('LAST BLOCK: personagens rigados carregados.',{male:!!male,female:!!female});
+  // Não transformar civis em soldados: esta biblioteca substitui somente alvos e operadores táticos.
+  const tacticalPeople=people.filter(p=>!pedestrians.includes(p));
+  tacticalPeople.forEach((p,i)=>applyModel(p,(i%4===1?female:male)||female||male));
+  operatorModels.forEach((p,i)=>applyModel(p,(i%3===1||p.def.name==='MAYA'?female:male)||male||female));
+  console.info('LAST BLOCK: soldados 3D externos carregados.',{male:!!male,female:!!female,tacticalNPCs:tacticalPeople.length,operators:operatorModels.length});
  }catch(error){console.warn('LAST BLOCK: fallback procedural ativo.',error);}
 }
 upgradeCharactersWithRiggedModels();
