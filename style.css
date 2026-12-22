@@ -163,3 +163,12 @@ body.lobby-mode #start-screen{display:block!important;visibility:visible!importa
  #start-screen .lobby-top-status{display:none!important}
  #start-screen .operator-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 }
+
+/* Botão persistente para retornar ao centro de operações durante o treino */
+#return-lobby{position:fixed!important;z-index:90!important;top:96px!important;left:30px!important;display:flex!important;align-items:center!important;gap:9px!important;padding:11px 15px!important;background:rgba(7,13,17,.88)!important;color:#dce8d9!important;border:1px solid rgba(199,232,121,.72)!important;border-left:3px solid #c7e879!important;border-radius:2px!important;font:800 11px 'Barlow Condensed',sans-serif!important;letter-spacing:1.6px!important;cursor:pointer!important;box-shadow:0 8px 24px #0008!important;backdrop-filter:blur(8px)!important;pointer-events:auto!important}
+#return-lobby:hover{background:#c7e879!important;color:#10170c!important;transform:translateY(-1px)}
+#return-lobby:active{transform:translateY(0)}
+#return-lobby{display:none!important}
+body:not(.lobby-mode) #return-lobby{display:flex!important}
+body.lobby-mode #return-lobby{display:none!important}
+@media(max-width:600px){#return-lobby{top:86px!important;left:10px!important;padding:9px 11px!important}}
