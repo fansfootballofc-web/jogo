@@ -426,6 +426,77 @@ placements.concat(outerPlacements).forEach((p,i)=>{
  const awning=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w-2,7),.16,.95),mat(i%2?0x485c5d:0x665043));awning.position.set(x,3.05,z+d/2+.65);scene.add(awning);
  for(let k=-1;k<=1;k++){const bracket=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.55,5),urbanMetal);bracket.position.set(x+k*1.8,2.75,z+d/2+.95);bracket.rotation.x=Math.PI/2;scene.add(bracket);}
 });
+// PASSE VISUAL 50 — fachadas comerciais, vidros com variação de luz e desgaste viário.
+const shopNames=['MERCADO','AUTO PECAS','FARMACIA','OFICINA','CAFE CENTRAL','ELETRICA','BAZAR','LANCHONETE'];
+const shopColors=['#b47b43','#527b82','#9b5146','#777b55','#9a7448','#536b91'];
+const shopGlassGeometry=new THREE.BoxGeometry(1.06,.78,.035);
+const shopGlassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x8a7657,emissiveIntensity:.24,roughness:.28,metalness:.08});
+const litShopWindows=[];
+placements.concat(outerPlacements).forEach((p,i)=>{
+ const [x,z,w,d,h]=p;
+ // Letreiros com textura real, borda metálica e iluminação discreta.
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d'),accent=shopColors[i%shopColors.length];
+ const grad=ctx.createLinearGradient(0,0,512,128);grad.addColorStop(0,'#172127');grad.addColorStop(1,'#303b3d');
+ ctx.fillStyle=grad;ctx.fillRect(0,0,512,128);
+ ctx.fillStyle=accent;ctx.fillRect(0,0,12,128);ctx.fillRect(12,112,500,5);
+ ctx.fillStyle='#f0eee2';ctx.font='900 43px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText(shopNames[i%shopNames.length],266,61,460);
+ const signTexture=new THREE.CanvasTexture(canvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+ const signWidth=Math.min(w-2,6.4);
+ const signFrame=new THREE.Mesh(new THREE.BoxGeometry(signWidth+.16,.92,.16),urbanMetal);
+ signFrame.position.set(x,4.05,z+d/2+.19);signFrame.castShadow=true;scene.add(signFrame);
+ const signFace=new THREE.Mesh(new THREE.PlaneGeometry(signWidth,.76),new THREE.MeshStandardMaterial({map:signTexture,emissiveMap:signTexture,emissive:0xffffff,emissiveIntensity:.16,roughness:.72,metalness:.08}));
+ signFace.position.set(x,4.05,z+d/2+.279);scene.add(signFace);
+ // Algumas janelas recebem luz interna quente ou fria, sem iluminar a cidade inteira.
+ for(let y=2.2;y<h-1;y+=2.8)for(let col=-1;col<=1;col++){
+  if(((i*7+Math.round(y*3)+col*5)%6)!==0)continue;
+  const pane=new THREE.Mesh(shopGlassGeometry,shopGlassMaterial);
+  pane.position.set(x+col*Math.min(3,w/4),y,z+d/2+.205);
+  pane.material=shopGlassMaterial;pane.userData.tint=((i+col)%2===0)?0xffc98a:0x9cc9dc;
+  litShopWindows.push(pane);scene.add(pane);
+ }
+});
+// Pequenas variações de cor nos vidros acesos para evitar fachadas repetidas.
+litShopWindows.forEach((pane,i)=>{
+ pane.material=shopGlassMaterial.clone();
+ pane.material.emissive.setHex(i%3===0?0x9dbbd0:0xffc78a);
+ pane.material.emissiveIntensity=.18+(i%4)*.035;
+});
+// Remendos de asfalto e fissuras finas em uma única chamada de desenho por grupo.
+const roadPatchMat=new THREE.MeshStandardMaterial({color:0x34383a,roughness:1});
+const roadPatchGeo=new THREE.BoxGeometry(1,1,1);
+const roadPatches=new THREE.InstancedMesh(roadPatchGeo,roadPatchMat,112);
+const crackMat=new THREE.MeshStandardMaterial({color:0x171b1c,roughness:1});
+const roadCracks=new THREE.InstancedMesh(roadPatchGeo,crackMat,176);
+const patchDummy=new THREE.Object3D();
+for(let i=0;i<112;i++){
+ const axis=i%4,along=(Math.random()-.5)*330,across=(Math.random()-.5)*10;
+ const x=axis===0?across:axis===1?along:axis===2?80+across:-80+across;
+ const z=axis===0?along:axis===1?across:axis===2?along:along;
+ patchDummy.position.set(x,.028,z);patchDummy.rotation.set(0,Math.random()*.18,0);
+ patchDummy.scale.set(1.2+Math.random()*3,.018,.35+Math.random()*.9);patchDummy.updateMatrix();roadPatches.setMatrixAt(i,patchDummy.matrix);
+}
+for(let i=0;i<176;i++){
+ const axis=i%4,along=(Math.random()-.5)*330,across=(Math.random()-.5)*9;
+ const x=axis===0?across:axis===1?along:axis===2?80+across:-80+across;
+ const z=axis===0?along:axis===1?across:along;
+ patchDummy.position.set(x,.041,z);patchDummy.rotation.set(0,(Math.random()-.5)*.16,0);
+ patchDummy.scale.set(.45+Math.random()*1.7,.012,.018+Math.random()*.025);patchDummy.updateMatrix();roadCracks.setMatrixAt(i,patchDummy.matrix);
+}
+roadPatches.instanceMatrix.needsUpdate=true;roadCracks.instanceMatrix.needsUpdate=true;
+scene.add(roadPatches,roadCracks);
+// Juntas de placas nas calçadas: escala urbana mais convincente, sem criar centenas de meshes.
+const sidewalkJointMat=new THREE.MeshStandardMaterial({color:0x555b59,roughness:1});
+const sidewalkJoints=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),sidewalkJointMat,240);
+for(let i=0;i<240;i++){
+ const vertical=i<120,idx=i%120;
+ patchDummy.position.set(vertical?-10.7+(idx%2)*21.4:-174+Math.floor(idx/2)*5.8,.226,vertical?-174+Math.floor(idx/2)*5.8:-88+(idx%2)*176);
+ patchDummy.rotation.set(0,0,0);patchDummy.scale.set(vertical?.025:3.05,.012,vertical?3.05:.025);
+ patchDummy.updateMatrix();sidewalkJoints.setMatrixAt(i,patchDummy.matrix);
+}
+sidewalkJoints.instanceMatrix.needsUpdate=true;scene.add(sidewalkJoints);
+
 // Lixeiras, caixas elétricas, pallets, sacos, entulho e barreiras de contenção.
 [[-13,-31],[13,31],[-39,17],[39,-17],[-92,-82],[92,82],[-152,90],[152,-90],[-118,150],[118,-150]].forEach((p,i)=>streetBin(p[0],p[1],i%2));
 [[-17,-13],[17,13],[-42,-18],[42,18],[-90,92],[90,-92]].forEach((p,i)=>concreteBarrier(p[0],p[1],i%2?Math.PI/2:0));
