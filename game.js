@@ -7,7 +7,7 @@ scene.fog = new THREE.FogExp2(0x9aaab4, 0.0028);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .1, 520);
 camera.position.set(0, 1.7, 24);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -19,7 +19,7 @@ root.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.65));
 const sun = new THREE.DirectionalLight(0xffe4c2, 3.0);
 sun.position.set(-35, 65, 30); sun.castShadow = true;
-sun.shadow.mapSize.set(3072,3072); sun.shadow.camera.left=-190; sun.shadow.camera.right=190; sun.shadow.camera.top=190; sun.shadow.camera.bottom=-190;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-190; sun.shadow.camera.right=190; sun.shadow.camera.top=190; sun.shadow.camera.bottom=-190;
 sun.shadow.bias=-0.00018; sun.shadow.normalBias=0.025;
 scene.add(sun);
 
@@ -162,6 +162,119 @@ for(let z=-170;z<=170;z+=22){streetLight(-11,z);streetLight(11,z)}
 for(let z=-170;z<=170;z+=12) for(const x of [-15,15]){
  const curb=new THREE.Mesh(new THREE.BoxGeometry(.35,.25,7),mat(0x969b98));curb.position.set(x,.12,z);scene.add(curb);
 }
+
+// AMBIENTAÇÃO URBANA AVANÇADA — mobiliário, fachadas, cabos, sinalização e destroços.
+// Geometrias e materiais compartilhados para manter o custo de renderização controlado.
+const urbanMetal=mat(0x343b3d,.72),rubber=mat(0x171b1d,.96),warningYellow=mat(0xd0a83f,.72),brick=mat(0x66574b,.98),paper=mat(0x9a9688,1);
+const boxGeo=new THREE.BoxGeometry(1,1,1),poleGeo=new THREE.CylinderGeometry(.055,.075,1,7);
+function urbanBox(x,y,z,sx,sy,sz,material,shadow=false){
+ const m=new THREE.Mesh(boxGeo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=shadow;m.receiveShadow=true;scene.add(m);return m;
+}
+function streetBin(x,z,variant=0){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.8,1.05,.72),mat(variant?0x394d48:0x343b40,.94));body.position.y=.55;body.castShadow=true;g.add(body);
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(.88,.12,.78),urbanMetal);lid.position.y=1.12;g.add(lid);
+ const slot=new THREE.Mesh(new THREE.BoxGeometry(.42,.12,.025),rubber);slot.position.set(0,.78,.37);g.add(slot);
+ for(const side of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.12,8),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(side*.34,.12,-.2);g.add(wheel);}
+ scene.add(g);
+}
+function concreteBarrier(x,z,rot=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;
+ const base=new THREE.Mesh(new THREE.BoxGeometry(3.1,.7,.72),mat(0x777b78,.98));base.position.y=.38;base.castShadow=true;g.add(base);
+ const top=new THREE.Mesh(new THREE.BoxGeometry(2.45,.35,.62),mat(0x898d88,.98));top.position.y=.9;g.add(top);
+ for(let i=-1;i<=1;i++){const stripe=new THREE.Mesh(new THREE.BoxGeometry(.48,.72,.025),warningYellow);stripe.position.set(i*.86,.42,.38);g.add(stripe);}
+ scene.add(g);
+}
+function trafficSignal(x,z,rot=0){
+ const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;
+ const pole=new THREE.Mesh(poleGeo,urbanMetal);pole.position.y=3;pole.scale.y=6;g.add(pole);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.42,1.15,.34),rubber);head.position.set(0,4.55,0);g.add(head);
+ [0x9c3029,0xc19a36,0x3e8b52].forEach((c,i)=>{const lamp=new THREE.Mesh(new THREE.CircleGeometry(.125,12),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i===2?.45:.08}));lamp.position.set(0,4.9-i*.35,.18);g.add(lamp);});
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,.08),urbanMetal);arm.position.set(-.55,5.7,0);g.add(arm);
+ scene.add(g);
+}
+function utilityPole(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,8,8),mat(0x51483d));pole.position.y=4;pole.castShadow=true;g.add(pole);
+ const cross=new THREE.Mesh(new THREE.BoxGeometry(2.2,.13,.16),urbanMetal);cross.position.y=7.25;g.add(cross);
+ for(const dx of [-.8,0,.8]){const ins=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.35,8),mat(0x242c2f));ins.position.set(dx,7.48,0);g.add(ins);}
+ scene.add(g);
+}
+function cable(a,b,height=7.2){
+ const start=new THREE.Vector3(a[0],height,a[1]),end=new THREE.Vector3(b[0],height,b[1]);
+ const mid=start.clone().add(end).multiplyScalar(.5);mid.y-=.45;
+ const curve=new THREE.QuadraticBezierCurve3(start,mid,end);
+ const wire=new THREE.Mesh(new THREE.TubeGeometry(curve,18,.018,4,false),mat(0x202729,.8));scene.add(wire);
+}
+function rooftopDetails(x,z,w,d,h,index){
+ // Ventilação, dutos, antenas e pequenas estruturas técnicas.
+ for(let n=0;n<2;n++){
+  const vx=x+(n?1:-1)*w*.27,vz=z+d*.18;
+  const vent=urbanBox(vx,h+.48,vz,1.25,.72,.9,urbanMetal,true);
+  for(let k=0;k<5;k++)urbanBox(vx-.48+k*.24,h+.86,vz+.47,.035,.28,.08,rubber);
+  const duct=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,1.5,8),urbanMetal);duct.position.set(vx+.9,h+.75,vz);duct.rotation.z=Math.PI/2;scene.add(duct);
+ }
+ const mast=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,2.8,6),urbanMetal);mast.position.set(x+w*.34,h+1.4,z-d*.28);scene.add(mast);
+ for(let n=0;n<3;n++){const dish=new THREE.Mesh(new THREE.SphereGeometry(.42,12,8,0,Math.PI*2,0,Math.PI/2),mat(0x87908d,.5));dish.scale.set(1,.35,1);dish.position.set(x-w*.32+n*.22,h+.7,z-d*.25);scene.add(dish);}
+}
+placements.concat(outerPlacements).forEach((p,i)=>rooftopDetails(p[0],p[1],p[2],p[3],p[4],i));
+// Janelas laterais, molduras, juntas de dilatação e detalhes de fachada.
+placements.concat(outerPlacements).forEach((p,i)=>{
+ const [x,z,w,d,h]=p;
+ for(const side of [-1,1]){
+  for(let y=2.5;y<h-1;y+=3.1)for(let row=-1;row<=1;row++){
+   const wx=x+row*Math.min(3,w/4),zz=z+side*(d/2+.045);
+   const frame=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.0,.07),mat(0x303b40,.65));frame.position.set(wx,y,zz);scene.add(frame);
+   const pane=new THREE.Mesh(new THREE.BoxGeometry(1.02,.8,.035),new THREE.MeshStandardMaterial({color:(i+row)%3===0?0x71858a:0x263d4a,metalness:.3,roughness:.24}));pane.position.set(wx,y,zz+side*.045);scene.add(pane);
+   const mullion=new THREE.Mesh(new THREE.BoxGeometry(.045,.8,.045),urbanMetal);mullion.position.set(wx,y,zz+side*.075);scene.add(mullion);
+  }
+  const downpipe=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,h,7),mat(0x4a5354));downpipe.position.set(x+side*(w/2-.35),h/2,z+d/2+.12);scene.add(downpipe);
+ }
+ // Placas de identificação e toldos comerciais.
+ const awning=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w-2,7),.16,.95),mat(i%2?0x485c5d:0x665043));awning.position.set(x,3.05,z+d/2+.65);scene.add(awning);
+ for(let k=-1;k<=1;k++){const bracket=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.55,5),urbanMetal);bracket.position.set(x+k*1.8,2.75,z+d/2+.95);bracket.rotation.x=Math.PI/2;scene.add(bracket);}
+});
+// Lixeiras, caixas elétricas, pallets, sacos, entulho e barreiras de contenção.
+[[-13,-31],[13,31],[-39,17],[39,-17],[-92,-82],[92,82],[-152,90],[152,-90],[-118,150],[118,-150]].forEach((p,i)=>streetBin(p[0],p[1],i%2));
+[[-17,-13],[17,13],[-42,-18],[42,18],[-90,92],[90,-92]].forEach((p,i)=>concreteBarrier(p[0],p[1],i%2?Math.PI/2:0));
+for(const p of [[-18,-29],[18,29],[-44,14],[44,-14],[-92,-96],[92,96],[-150,-82],[150,82]]){
+ const g=new THREE.Group();g.position.set(p[0],0,p[1]);
+ for(let i=0;i<3;i++){const crate=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.72),i%2?brick:mat(0x75634e));crate.position.set((i-1)*.48,.38+(i===1?.72:0),0);crate.castShadow=true;g.add(crate);const slat=new THREE.Mesh(new THREE.BoxGeometry(.75,.045,.76),mat(0x423b32));slat.position.set((i-1)*.48,.75+(i===1?.72:0),0);g.add(slat);}
+ scene.add(g);
+}
+for(const p of [[-10,-35],[10,35],[-46,20],[46,-20],[-96,-88],[96,88],[-148,96],[148,-96]]){
+ const sack=new THREE.Mesh(new THREE.SphereGeometry(.42,10,8),mat(0x77766b));sack.scale.set(1,.7,.8);sack.position.set(p[0],.3,p[1]);sack.castShadow=true;scene.add(sack);
+}
+// Postes, semáforos e cabos atravessando os quarteirões.
+[[-14,-84],[14,84],[-84,14],[84,-14],[-118,-20],[118,20]].forEach(p=>utilityPole(p[0],p[1]));
+cable([-14,-84],[14,84],7.2);cable([-84,14],[84,-14],7.5);cable([-118,-20],[118,20],7.8);
+trafficSignal(-10.2,-10.2,0);trafficSignal(10.2,10.2,Math.PI);
+// Postes baixos de proteção, hidrantes e grelhas de drenagem.
+for(let z=-160;z<=160;z+=32)for(const x of [-13.4,13.4]){
+ const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.85,8),urbanMetal);bollard.position.set(x,.43,z);bollard.castShadow=true;scene.add(bollard);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.08,8),warningYellow);cap.position.set(x,.88,z);scene.add(cap);
+}
+for(let z=-150;z<=150;z+=30){
+ const hydrant=new THREE.Group();hydrant.position.set(9.5,.0,z+8);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.48,10),mat(0x9b3e32));base.position.y=.24;hydrant.add(base);
+ const top=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),mat(0xb14b3b));top.position.y=.51;hydrant.add(top);
+ for(const side of [-1,1]){const nozzle=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.22,8),mat(0xb9b9ad));nozzle.rotation.z=Math.PI/2;nozzle.position.set(side*.2,.35,0);hydrant.add(nozzle);}
+ scene.add(hydrant);
+}
+// Faixas de pedestres reforçadas, setas de direção e marcações de estacionamento.
+for(const axis of [-80,0,80]){
+ for(let k=-5;k<=5;k++){
+  const line=new THREE.Mesh(new THREE.PlaneGeometry(.12,5.5),mat(0xb5b6ad));line.rotation.x=-Math.PI/2;line.position.set(axis+ k*1.25,.052,-13.1);scene.add(line);
+  const line2=new THREE.Mesh(new THREE.PlaneGeometry(5.5,.12),mat(0xb5b6ad));line2.rotation.x=-Math.PI/2;line2.position.set(-13.1,.053,axis+k*1.25);scene.add(line2);
+ }
+}
+// Rachaduras finas e manchas de reparo no asfalto.
+for(let i=0;i<95;i++){
+ const x=(Math.sin(i*12.989)*.5+.5)*330-165,z=(Math.sin(i*78.233)*.5+.5)*330-165;
+ const crack=new THREE.Mesh(new THREE.PlaneGeometry(.035+(i%4)*.025,1.2+(i%5)*.55),mat(i%3?0x171c1e:0x3b3d3b));
+ crack.rotation.x=-Math.PI/2;crack.rotation.z=(i*.73)%Math.PI;crack.position.set(x,.031,z);scene.add(crack);
+}
+
 // Personagens humanos low-poly para treino de mira
 const people=[];
 const personMaterials={
