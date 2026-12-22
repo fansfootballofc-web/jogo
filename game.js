@@ -697,6 +697,7 @@ let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.opera
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
 document.querySelector('#start').addEventListener('click',()=>{lobbyMode=false;document.body.classList.remove('lobby-mode');if(lobbyGroup)lobbyGroup.visible=false;selectMap(activeMapIndex,false);renderer.domElement.requestPointerLock();});
+document.querySelector('#return-lobby').addEventListener('click',()=>{isFiring=false;keys['KeyW']=keys['KeyA']=keys['KeyS']=keys['KeyD']=false;if(document.pointerLockElement)document.exitPointerLock();else{start.style.display='grid';showLobby();}});
 document.querySelector('#find-match').addEventListener('click',()=>{const f=document.querySelector('#lobby-feedback');f.textContent='MATCHMAKING ONLINE AINDA NÃO CONECTADO. O modo multijogador será ativado em uma próxima etapa.';notify('SERVIÇO DE PARTIDAS ONLINE INDISPONÍVEL');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(locked){start.style.display='none';document.body.classList.remove('lobby-mode');}else{start.style.display='grid';showLobby();}});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
