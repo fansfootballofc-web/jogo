@@ -652,7 +652,7 @@ function buildWeaponModel(group,type,color=0x30383c){
   cyl(sniper?.045:.043,.09,steel,0,.025,-bodyLen*1.18,'z',20);
   // Guarda-mão arredondado e ranhuras laterais
   capsule(polymer,0,-.005,-.34,.115,.09,shotgun?.28:.25);
-  for(let i=0;i<5;i++)part(new THREE.CylinderGeometry(.012,.012,.19,8),metal,-.108,-.035,-.49+i*.075,'y',8).rotation.z=Math.PI/2;
+  for(let i=0;i<5;i++)part(new THREE.CylinderGeometry(.012,.012,.19,8),metal,-.108,-.035,-.49+i*.075,1,1,1,0,0,Math.PI/2);
   // Empunhadura ergonômica, guarda-mato e gatilho
   capsule(rubber,0,-.17,.12,.085,.13,.13,-.16);
   part(new THREE.TorusGeometry(.085,.014,8,16,Math.PI),metal,0,-.105,.035,1,1,1,Math.PI/2);
@@ -670,7 +670,7 @@ function buildWeaponModel(group,type,color=0x30383c){
   if(sniper){
    cyl(.075,.32,dark,0,.22,-.12,'z',20);
    cyl(.092,.055,steel,0,.22,-.28,'z',20);cyl(.092,.055,steel,0,.22,.04,'z',20);
-   part(new THREE.CylinderGeometry(.058,.058,.012,20),new THREE.MeshBasicMaterial({color:0x5c8790,transparent:true,opacity:.55}),0,.22,-.29,'z');
+   cyl(.058,.012,new THREE.MeshBasicMaterial({color:0x5c8790,transparent:true,opacity:.55}),0,.22,-.29,'z',20);
    part(new THREE.BoxGeometry(.12,.035,.2),metal,0,.12,-.12);
   }else{
    part(new THREE.BoxGeometry(.18,.12,.16),dark,0,.205,-.13);
@@ -681,8 +681,8 @@ function buildWeaponModel(group,type,color=0x30383c){
   }
   // Parafusos, pinos e detalhes laterais
   for(const side of [-1,1]){
-   part(new THREE.CylinderGeometry(.018,.018,.018,12),steel,side*.108,.015,-.05,'x',12);
-   part(new THREE.CylinderGeometry(.014,.014,.018,10),accent,side*.108,-.055,.18,'x',10);
+   cyl(.018,.018,steel,side*.108,.015,-.05,'x',12);
+   cyl(.014,.018,accent,side*.108,-.055,.18,'x',10);
   }
  }
  const flash=new THREE.Group();flash.position.set(0,.025,type==='sniper'?-1.18:type==='shotgun'?-.88:type==='pistol'?-.55:type==='knife'?-.58:-.88;flash.visible=false;
