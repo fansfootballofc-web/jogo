@@ -2,22 +2,24 @@ import * as THREE from 'three';
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9aaab4);
-scene.fog = new THREE.FogExp2(0x9aaab4, 0.0028);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .1, 520);
+scene.background = new THREE.Color(0x89959a);
+scene.fog = new THREE.FogExp2(0x89959a, 0.00215);
+const camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .08, 620);
 camera.position.set(0, 1.7, 24);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.06;
+renderer.info.autoReset = true;
 root.prepend(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.65));
-const sun = new THREE.DirectionalLight(0xffe4c2, 3.0);
+scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.25));
+scene.add(new THREE.AmbientLight(0x87949a, .22));
+const sun = new THREE.DirectionalLight(0xffe4c2, 2.65);
 sun.position.set(-35, 65, 30); sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-190; sun.shadow.camera.right=190; sun.shadow.camera.top=190; sun.shadow.camera.bottom=-190;
 sun.shadow.bias=-0.00018; sun.shadow.normalBias=0.025;
@@ -324,6 +326,8 @@ function createOperator(def,x,z,index){
 
 // Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
+let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0,flashTime=0;
+const gunHome=new THREE.Vector3(.32,-.28,-.58);
 const weaponTypes={
  pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:280,reloadMs:1150,spread:.008,pellets:1,range:75,move:1,mode:'semi',kind:'pistol'},
  rifle:{name:'FUZIL DE ASSALTO',mag:30,reserve:90,damage:28,rate:105,reloadMs:1750,spread:.014,pellets:1,range:115,move:.94,mode:'auto',kind:'rifle'},
@@ -353,7 +357,11 @@ function buildWeaponModel(group,type,color=0x30383c){
   part(new THREE.BoxGeometry(type==='sniper'?.28:.22,.12,.18),metal,0,.15,-.05);
   if(type==='sniper')part(new THREE.CylinderGeometry(.065,.065,.28,10),accent,0,.14,-.04).rotation.x=Math.PI/2;
  }
- group.userData.weaponType=type;group.userData.skinColor=color;
+ const flash=new THREE.Group();flash.position.set(0,.025,type==='sniper'?-.99:type==='shotgun'?-.88:type==='pistol'?-.48:-.82);flash.visible=false;
+ const glow=new THREE.Mesh(new THREE.SphereGeometry(.105,8,8),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.95}));glow.scale.set(.8,.8,1.8);flash.add(glow);
+ const flare=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,8),new THREE.MeshBasicMaterial({color:0xff9d3d,transparent:true,opacity:.72}));flare.rotation.x=-Math.PI/2;flare.position.z=-.22;flash.add(flare);
+ const flashLight=new THREE.PointLight(0xffa34d,0,4,2);flashLight.position.z=-.12;flash.add(flashLight);group.add(flash);
+ group.userData.flash=flash;group.userData.flashLight=flashLight;group.userData.weaponType=type;group.userData.skinColor=color;
 }
 buildWeaponModel(gun,currentWeapon);
 const arms=new THREE.Group();camera.add(arms);
@@ -426,7 +434,7 @@ document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.orde
 function reloadWeapon(){
  const def=weaponTypes[currentWeapon];
  if(reloading||ammo>=def.mag||reserveAmmo<=0){if(reserveAmmo<=0)notify('SEM MUNIÇÃO RESERVA');return;}
- reloading=true;const token=++reloadToken;notify('RECARREGANDO · '+def.name);
+ reloading=true;reloadAnim=1;const token=++reloadToken;notify('RECARREGANDO · '+def.name);
  setTimeout(()=>{if(token!==reloadToken)return;const need=def.mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();notify('RECARREGADO');},def.reloadMs);
 }
 function fireWeapon(){
@@ -435,6 +443,9 @@ function fireWeapon(){
  if(now-lastShot<def.rate)return;
  if(ammo<=0){if(!fireWeapon.emptyNotice){notify('SEM MUNIÇÃO · PRESSIONE R');fireWeapon.emptyNotice=true;}return;}
  fireWeapon.emptyNotice=false;lastShot=now;ammo--;updateAmmoHud();
+ weaponKick=Math.min(.24,weaponKick+(currentWeapon==='sniper'?.19:currentWeapon==='shotgun'?.15:.075));
+ weaponSideKick+=(Math.random()-.5)*.035;flashTime=.055;
+ if(gun.userData.flash){gun.userData.flash.visible=true;gun.userData.flashLight.intensity=3.8;}
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
  const directions=[];
  for(let i=0;i<def.pellets;i++){
@@ -461,22 +472,35 @@ document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;isFiri
 document.addEventListener('mouseup',e=>{if(e.button===0)isFiring=false;});
 document.addEventListener('pointerlockchange',()=>{if(!locked)isFiring=false;});
 const clock=new THREE.Clock();
+const baseFov=78;
 function collides(pos){return buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&Math.abs(pos.z-b.z)<b.d/2+1.1)}
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&isFiring&&weaponTypes[currentWeapon].mode==='auto')fireWeapon();
  people.forEach(p=>{p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(clock.elapsedTime*1.8+p.phase+i*Math.PI)*.025;});});
  if(locked){
-  const speed=(keys.ShiftLeft||keys.ShiftRight?10:6)*weaponTypes[currentWeapon].move*dt;
+  const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
+  const speed=(sprinting?10:6)*weaponTypes[currentWeapon].move*dt;
   const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));
   const right=new THREE.Vector3(Math.cos(camera.rotation.y),0,-Math.sin(camera.rotation.y));
   const move=new THREE.Vector3();
   if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
-  if(move.lengthSq()){move.normalize().multiplyScalar(speed);const next=camera.position.clone().add(move);if(!collides(next))camera.position.copy(next);else{const nx=camera.position.clone().add(new THREE.Vector3(move.x,0,0));const nz=camera.position.clone().add(new THREE.Vector3(0,0,move.z));if(!collides(nx))camera.position.x=nx.x;if(!collides(nz))camera.position.z=nz.z;}}
-  camera.position.y=1.7;
+  const moving=move.lengthSq()>.0001;
+  if(moving){move.normalize().multiplyScalar(speed);const next=camera.position.clone().add(move);if(!collides(next))camera.position.copy(next);else{const nx=camera.position.clone().add(new THREE.Vector3(move.x,0,0));const nz=camera.position.clone().add(new THREE.Vector3(0,0,move.z));if(!collides(nx))camera.position.x=nx.x;if(!collides(nz))camera.position.z=nz.z;}}
+  if(moving)moveBob+=dt*(sprinting?13:9);else moveBob*=Math.max(0,1-dt*8);
+  camera.position.y=1.7+(moving?Math.abs(Math.sin(moveBob))*(sprinting?.075:.038):0);
+  const targetFov=sprinting&&moving?baseFov+5:baseFov;camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,7,dt);camera.updateProjectionMatrix();
   elapsed=Math.max(0,elapsed-dt);const mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
   if(elapsed===0)document.querySelector('#status').textContent='TEMPO DE TREINO ENCERRADO';
  }
+ const movingNow=locked&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD);
+ const swayTarget=movingNow?Math.sin(moveBob*.5)*.012:0;weaponSway=THREE.MathUtils.damp(weaponSway,swayTarget,8,dt);
+ weaponKick=THREE.MathUtils.damp(weaponKick,0,13,dt);weaponSideKick=THREE.MathUtils.damp(weaponSideKick,0,11,dt);
+ reloadAnim=THREE.MathUtils.damp(reloadAnim,0,2.8,dt);swapAnim=THREE.MathUtils.damp(swapAnim,0,9,dt);
+ gun.position.set(gunHome.x+weaponSway+weaponSideKick,gunHome.y-Math.abs(Math.sin(moveBob))*(movingNow?.012:0)-reloadAnim*.13+swapAnim*.16,gunHome.z+weaponKick+swapAnim*.2);
+ gun.rotation.set(-weaponKick*.8-reloadAnim*.22,weaponSideKick*.7,weaponSideKick*1.8+reloadAnim*.18);
+ arms.position.y=-reloadAnim*.12+Math.sin(moveBob)*.008;
+ flashTime=Math.max(0,flashTime-dt);if(flashTime===0&&gun.userData.flash){gun.userData.flash.visible=false;gun.userData.flashLight.intensity=0;}
  const nearby=locked?nearestPickup():null;pickupHint.style.display=nearby?'block':'none';if(nearby)pickupHint.textContent='[ E ] PEGAR '+weaponTypes[nearby.type].name;
  worldPickups.forEach((p,i)=>{p.group.position.y=.34+Math.sin(clock.elapsedTime*2+i)*.08;p.group.rotation.y=Math.sin(clock.elapsedTime*.7+i)*.12;});
  drawMinimap();renderer.render(scene,camera);
