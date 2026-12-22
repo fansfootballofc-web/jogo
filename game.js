@@ -722,6 +722,110 @@ const targetDefs=[
 ];
 [[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]].forEach((p,i)=>createDetailedHuman(targetDefs[i%2],p[0],p[1],i,true));
 operatorRoster.forEach((def,i)=>{const p=[[-4,-7],[4,-7],[-7,7],[7,7],[-12,-1],[12,1]][i];createDetailedHuman(def,p[0],p[1],i,false);});
+ 
+// CIVIS DE RUA: personagens sem capacete, com anatomia facial, roupa casual e rotas a pé.
+const pedestrianMats={
+ skin:[0x9a684f,0xc18b6c,0x704936,0xd0a080,0x875b49].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
+ hair:[0x171513,0x39251c,0x6a4930,0xaaa18e].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1})),
+ eyeWhite:new THREE.MeshStandardMaterial({color:0xe5dfd2,roughness:.6}),
+ iris:new THREE.MeshStandardMaterial({color:0x514638,roughness:.45}),
+ pupil:new THREE.MeshBasicMaterial({color:0x111315}),
+ lip:new THREE.MeshStandardMaterial({color:0x754c42,roughness:.9})
+};
+const pedestrianRoutes=[
+ [[-13,-13],[13,-13],[13,13],[-13,13]],
+ [[-15,10],[-15,-10],[15,-10],[15,10]],
+ [[10,-15],[-10,-15],[-10,15],[10,15]],
+ [[-12,14],[12,14],[12,-14],[-12,-14]]
+];
+const pedestrians=[];
+function createPedestrian(index){
+ const group=new THREE.Group(),skin=pedestrianMats.skin[index%pedestrianMats.skin.length];
+ const shirt=new THREE.MeshStandardMaterial({color:[0x56636a,0x7a5144,0x59634d,0x343d50,0x9a8c70,0x5c6265][index%6],roughness:.96});
+ const pants=new THREE.MeshStandardMaterial({color:[0x30363a,0x45413b,0x262f35,0x4a4945][index%4],roughness:1});
+ const shoes=new THREE.MeshStandardMaterial({color:0x17191a,roughness:.92});
+ const hair=pedestrianMats.hair[index%pedestrianMats.hair.length];
+ const make=(parent,geo,material,pos,scale=[1,1,1],rot=null)=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;};
+ const torso=make(group,new THREE.CapsuleGeometry(.23,.43,5,12),shirt,[0,1.28,0],[1.08,1,.72]);
+ make(group,new THREE.CylinderGeometry(.075,.085,.16,10),skin,[0,1.66,0]);
+ const head=make(group,new THREE.SphereGeometry(.155,24,20),skin,[0,1.87,.015],[.92,1.12,.9]);
+ // Maxilar, orelhas, nariz, lábios e olhos com íris/pupila e pálpebras.
+ make(group,new THREE.SphereGeometry(.115,18,12),skin,[0,1.81,.055],[.9,.55,.72]);
+ for(const side of [-1,1]){
+  make(group,new THREE.SphereGeometry(.032,12,10),skin,[side*.151,1.86,0],[.72,1,.7]);
+  make(group,new THREE.SphereGeometry(.027,12,10),pedestrianMats.eyeWhite,[side*.061,1.895,.143],[1,.68,.38]);
+  make(group,new THREE.SphereGeometry(.014,10,8),pedestrianMats.iris,[side*.061,1.895,.155],[1,.95,.5]);
+  make(group,new THREE.SphereGeometry(.007,8,6),pedestrianMats.pupil,[side*.061,1.895,.161]);
+  make(group,new THREE.SphereGeometry(.038,12,8),skin,[side*.061,1.921,.13],[1,.28,.45]);
+  make(group,new THREE.BoxGeometry(.07,.012,.018),hair,[side*.061,1.935,.142],[1,1,1],[0,0,side*-.08]);
+ }
+ make(group,new THREE.ConeGeometry(.027,.085,9),skin,[0,1.86,.17],[.7,1,.7],[Math.PI/2,0,0]);
+ make(group,new THREE.BoxGeometry(.075,.018,.018),pedestrianMats.lip,[0,1.785,.139]);
+ make(group,new THREE.SphereGeometry(.105,18,10,0,Math.PI*2,0,Math.PI/2),hair,[0,1.99,-.005],[1.08,.8,1.05]);
+ if(index%3===1)make(group,new THREE.BoxGeometry(.27,.035,.19),hair,[0,2.015,.005]);
+ // Braços e pernas articulados para caminhada com balanço real.
+ const legs=[],arms=[];
+ for(const side of [-1,1]){
+  const hip=new THREE.Group();hip.position.set(side*.12,1.02,0);group.add(hip);
+  make(hip,new THREE.CapsuleGeometry(.085,.34,4,9),pants,[0,-.18,0]);
+  const shin=new THREE.Group();shin.position.set(0,-.36,0);hip.add(shin);
+  make(shin,new THREE.CapsuleGeometry(.065,.29,4,8),pants,[0,-.15,0]);
+  make(shin,new THREE.BoxGeometry(.14,.09,.25),shoes,[0,-.34,.055]);
+  legs.push({hip,shin});
+  const arm=new THREE.Group();arm.position.set(side*.27,1.48,0);group.add(arm);
+  make(arm,new THREE.CapsuleGeometry(.065,.28,4,8),shirt,[0,-.15,0],[1,1,1],[0,0,side*.08]);
+  const fore=new THREE.Group();fore.position.set(0,-.31,.01);arm.add(fore);
+  make(fore,new THREE.CapsuleGeometry(.052,.25,4,8),shirt,[0,-.13,0]);
+  make(fore,new THREE.SphereGeometry(.055,10,8),skin,[0,-.29,.015]);
+  arms.push({arm,fore});
+ }
+ const route=pedestrianRoutes[index%pedestrianRoutes.length].map(([x,z])=>new THREE.Vector3(x+(index%2)*2,0,z+(index%3)*1.5));
+ const start=route[index%route.length];group.position.set(start.x,0,start.z);
+ scene.add(group);
+ const data={group,legs,arms,phase:index*.9,health:100,hitboxes:[],npcRoute:route,npcTarget:(index+1)%route.length,npcSpeed:1.05+(index%4)*.16,head};
+ const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
+ const torsoHit=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,4,8),hitMat);torsoHit.position.set(0,1.28,0);group.add(torsoHit);
+ const headHit=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),hitMat);headHit.position.set(0,1.87,.015);group.add(headHit);
+ data.hitboxes=[torsoHit,headHit];people.push(data);pedestrians.push(data);
+}
+for(let i=0;i<8;i++)createPedestrian(i);
+
+// TRÁFEGO URBANO: carros completos com cabine, vidros, faróis e rodas animadas.
+const traffic=[];
+const carPaints=[0x343f45,0x8a332b,0x777b79,0x263f50,0x9b865e,0x202326];
+const tireMat=new THREE.MeshStandardMaterial({color:0x111416,roughness:.98});
+const rimMat=new THREE.MeshStandardMaterial({color:0x929b9b,metalness:.82,roughness:.3});
+const carGlass=new THREE.MeshStandardMaterial({color:0x243d4a,metalness:.35,roughness:.2});
+const headLampMat=new THREE.MeshStandardMaterial({color:0xffe4ad,emissive:0xffc36a,emissiveIntensity:.8,roughness:.25});
+const tailLampMat=new THREE.MeshStandardMaterial({color:0x9c211c,emissive:0x7c100d,emissiveIntensity:.5});
+function createTrafficCar(index,axis,lane,position,speed){
+ const group=new THREE.Group(),paint=new THREE.MeshStandardMaterial({color:carPaints[index%carPaints.length],metalness:.62,roughness:.3});
+ const part=(geo,material,pos,scale=[1,1,1])=>{const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;};
+ part(new THREE.BoxGeometry(1.85,.48,4.15),paint,[0,.65,0]);
+ part(new THREE.BoxGeometry(1.65,.66,2.05),carGlass,[0,1.18,-.18]);
+ part(new THREE.BoxGeometry(1.72,.09,1.05),paint,[0,1.54,-.18]);
+ part(new THREE.BoxGeometry(1.75,.1,1.2),paint,[0,.98,.94]);
+ for(const side of [-1,1]){
+  part(new THREE.BoxGeometry(.055,.42,1.7),paint,[side*.84,1.18,-.18]);
+  for(const z of [-1.35,1.35]){
+   const wheel=part(new THREE.CylinderGeometry(.36,.36,.19,16),tireMat,[side*.91,.42,z]);
+   wheel.rotation.z=Math.PI/2;
+   const rim=part(new THREE.CylinderGeometry(.19,.19,.205,12),rimMat,[side*1.015,.42,z]);rim.rotation.z=Math.PI/2;
+   (group.userData.wheels||= []).push(wheel,rim);
+  }
+  part(new THREE.BoxGeometry(.08,.17,.36),index%2?headLampMat:tailLampMat,[side*.66,.72,-2.09]);
+  part(new THREE.BoxGeometry(.08,.17,.36),tailLampMat,[side*.66,.72,2.09]);
+  part(new THREE.BoxGeometry(.07,.08,.22),rimMat,[side*.94,1.04,.72]);
+ }
+ part(new THREE.BoxGeometry(1.3,.12,.5),rimMat,[0,.42,-2.12]);
+ group.position.set(axis==='z'?lane:position,.0,axis==='z'?position:lane);
+ if(axis==='x')group.rotation.y=Math.PI/2;
+ scene.add(group);
+ traffic.push({group,axis,lane,speed,position,wheels:group.userData.wheels||[]});
+}
+[[-3,-145,5.2],[3,75,-4.2],[-83,-100,4.7],[83,120,-4.8]].forEach((v,i)=>createTrafficCar(i,'z',v[0],v[1],v[2]));
+[[-3,-120,4.6],[3,100,-5.1],[-83,65,4.3],[83,-140,-4.5]].forEach((v,i)=>createTrafficCar(v[1]<0?4:5,'x',v[0],v[1],v[2]));
+
 async function upgradeCharactersWithRiggedModels(){
  try{
   const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
@@ -779,6 +883,7 @@ let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0
 let lookSwayX=0,lookSwayY=0,weaponRoll=0,landImpact=0,lastVerticalVelocity=0;
 const gunHome=new THREE.Vector3(.32,-.28,-.58);
 const shellCasings=[];
+const bulletTracers=[];
 const weaponTypes={
  pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:280,reloadMs:1150,spread:.008,pellets:1,range:75,move:1,mode:'semi',kind:'pistol'},
  rifle:{name:'FUZIL DE ASSALTO',mag:30,reserve:90,damage:28,rate:105,reloadMs:1750,spread:.014,pellets:1,range:115,move:.94,mode:'auto',kind:'rifle'},
@@ -1145,11 +1250,19 @@ function fireWeapon(){
  weaponKick=Math.min(.24,weaponKick+(currentWeapon==='sniper'?.19:currentWeapon==='shotgun'?.15:.075));
  weaponSideKick+=(Math.random()-.5)*.035;flashTime=.055;
  if(gun.userData.flash){gun.userData.flash.visible=true;gun.userData.flashLight.intensity=3.8;}
+ // Rastreador balístico curto e visível por alguns quadros, partindo da linha da arma.
+ const shotDirection=new THREE.Vector3();camera.getWorldDirection(shotDirection);
+ const muzzleStart=camera.position.clone().add(shotDirection.clone().multiplyScalar(.72)).add(new THREE.Vector3(.22,-.16,0).applyQuaternion(camera.quaternion));
+ const tracerEnd=muzzleStart.clone().add(shotDirection.multiplyScalar(currentWeapon==='sniper'?95:34));
+ const tracerGeometry=new THREE.BufferGeometry().setFromPoints([muzzleStart,tracerEnd]);
+ const tracer=new THREE.Line(tracerGeometry,new THREE.LineBasicMaterial({color:currentWeapon==='sniper'?0xffd58a:0xffe7b0,transparent:true,opacity:.82}));
+ scene.add(tracer);bulletTracers.push({mesh:tracer,life:.075});
+
  if(currentWeapon!=='sniper'){
   const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.11,8),new THREE.MeshStandardMaterial({color:0xb58a42,metalness:.78,roughness:.28}));
   const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
   casing.position.copy(camera.position).add(right.clone().multiplyScalar(.43)).add(up.clone().multiplyScalar(-.18));casing.quaternion.copy(camera.quaternion);scene.add(casing);
-  shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.25+Math.random()).add(up.multiplyScalar(.9+Math.random()*.5)),life:1.15});
+  shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.25+Math.random()).add(up.multiplyScalar(.9+Math.random()*.5)),life:7.5,bounces:0});
  }
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
  const directions=[];
@@ -1189,7 +1302,32 @@ function animate(){
   p.arms.forEach((arm,i)=>{arm.arm.rotation.x=Math.sin(t+i*Math.PI)*.018;arm.fore.rotation.x=.08+Math.max(0,Math.sin(t+i*Math.PI))*.025;});
   p.group.position.y=Math.sin(t*1.15)*.008;p.group.rotation.z=Math.sin(t*.55)*.006;
  };
+
+ // Caminhada autônoma dos pedestres: seguem rotas, giram o corpo e alternam passos.
+ pedestrians.forEach(p=>{
+  const target=p.npcRoute[p.npcTarget],dx=target.x-p.group.position.x,dz=target.z-p.group.position.z;
+  const distance=Math.hypot(dx,dz);
+  if(distance<.55)p.npcTarget=(p.npcTarget+1)%p.npcRoute.length;
+  else{
+   const step=Math.min(distance,p.npcSpeed*dt);
+   p.group.position.x+=dx/distance*step;p.group.position.z+=dz/distance*step;
+   p.group.rotation.y=Math.atan2(dx,dz);
+  }
+ });
+ traffic.forEach(car=>{
+  car.position+=car.speed*dt;
+  if(car.position>168)car.position=-168;if(car.position< -168)car.position=168;
+  if(car.axis==='z')car.group.position.z=car.position;else car.group.position.x=car.position;
+  car.wheels.forEach(w=>{w.rotation.x+=car.speed*dt*1.8;});
+ });
  people.forEach(animateHuman);operatorModels.forEach(animateHuman);
+ pedestrians.forEach(p=>{
+  const phase=clock.elapsedTime*5.2+p.phase;
+  p.legs.forEach((leg,i)=>{const stride=Math.sin(phase+i*Math.PI);leg.hip.rotation.x=stride*.48;leg.shin.rotation.x=Math.max(0,-stride)*.72;});
+  p.arms.forEach((arm,i)=>{arm.arm.rotation.x=Math.sin(phase+i*Math.PI+Math.PI)*.32;arm.fore.rotation.x=.12+Math.max(0,Math.sin(phase+i*Math.PI))*.12;});
+  p.group.position.y=Math.abs(Math.sin(phase*2))*.025;
+ });
+
  if(locked){
   const crouching=!!(keys.ControlLeft||keys.ControlRight||crouchToggle);
   const sprinting=!!((keys.ShiftLeft||keys.ShiftRight)&&!crouching&&!aiming);
@@ -1228,7 +1366,24 @@ function animate(){
  arms.position.set(walkX*.72+lookSwayX*.35,-reloadAnim*.12+walkY*.7-runLower*.8-crouchLower*.6-landImpact*.8+Math.sin(clock.elapsedTime*1.8)*.002,0);
  arms.rotation.set(-weaponKick*.28+lookSwayY*.35,lookSwayX*.18,weaponRoll*.72);
  flashTime=Math.max(0,flashTime-dt);if(flashTime===0&&gun.userData.flash){gun.userData.flash.visible=false;gun.userData.flashLight.intensity=0;}
- for(let i=shellCasings.length-1;i>=0;i--){const shell=shellCasings[i];shell.life-=dt;shell.velocity.y-=5.8*dt;shell.mesh.position.addScaledVector(shell.velocity,dt);shell.velocity.multiplyScalar(Math.max(0,1-dt*1.5));shell.mesh.rotation.x+=dt*13;shell.mesh.rotation.z+=dt*9;if(shell.life<=0){scene.remove(shell.mesh);shell.mesh.geometry.dispose();shell.mesh.material.dispose();shellCasings.splice(i,1);}}
+
+ for(let i=shellCasings.length-1;i>=0;i--){
+  const shell=shellCasings[i];shell.life-=dt;
+  shell.velocity.y-=9.8*dt;shell.mesh.position.addScaledVector(shell.velocity,dt);
+  shell.velocity.x*=Math.max(0,1-dt*.8);shell.velocity.z*=Math.max(0,1-dt*.8);
+  if(shell.mesh.position.y<.065){
+   shell.mesh.position.y=.065;
+   if(shell.velocity.y<-.55&&shell.bounces<3){shell.velocity.y=-shell.velocity.y*.34;shell.velocity.x*=.72;shell.velocity.z*=.72;shell.bounces++;}
+   else{shell.velocity.y=0;shell.velocity.x*=.88;shell.velocity.z*=.88;}
+  }
+  shell.mesh.rotation.x+=dt*(shell.velocity.z*8+3);shell.mesh.rotation.z+=dt*(shell.velocity.x*8+2);
+  if(shell.life<=0){scene.remove(shell.mesh);shell.mesh.geometry.dispose();shell.mesh.material.dispose();shellCasings.splice(i,1);}
+ }
+ for(let i=bulletTracers.length-1;i>=0;i--){
+  const tracer=bulletTracers[i];tracer.life-=dt;tracer.mesh.material.opacity=Math.max(0,tracer.life/.075);
+  if(tracer.life<=0){scene.remove(tracer.mesh);tracer.mesh.geometry.dispose();tracer.mesh.material.dispose();bulletTracers.splice(i,1);}
+ }
+
  const nearby=locked?nearestPickup():null;pickupHint.style.display=nearby?'block':'none';if(nearby)pickupHint.textContent='[ E ] PEGAR '+weaponTypes[nearby.type].name;
  worldPickups.forEach((p,i)=>{p.group.position.y=.34+Math.sin(clock.elapsedTime*2+i)*.08;p.group.rotation.y=Math.sin(clock.elapsedTime*.7+i)*.12;});
  drawMinimap();renderer.render(scene,camera);
