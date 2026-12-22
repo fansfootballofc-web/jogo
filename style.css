@@ -184,3 +184,8 @@ body.lobby-mode #return-lobby{display:none!important}
 .game-page .game-entry #start{width:100%;display:flex;justify-content:space-between;align-items:center;padding:16px;background:#c7e879;color:#10170c;border:0;font:900 14px 'Barlow Condensed';letter-spacing:1.5px;cursor:pointer}
 .game-page .game-entry>a{display:inline-block;margin-top:18px;color:#c7e879;font-size:11px;letter-spacing:1px;text-decoration:none}
 .game-page #return-lobby{display:flex!important;top:24px!important;left:24px!important}
+
+/* Estado de jogo iniciado na página independente */
+.game-page.game-started #start-screen{display:none!important;visibility:hidden!important;pointer-events:none!important}
+.game-page #start-screen{z-index:80!important}
+.game-page .game-entry #start{position:relative;z-index:100;pointer-events:auto!important;cursor:pointer!important}
