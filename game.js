@@ -297,7 +297,7 @@ function makePerson(x,z,index){
  }
  const badge=new THREE.Mesh(new THREE.BoxGeometry(.18,.12,.025),personMaterials.band);badge.position.set(.18,1.48,.18);group.add(badge);
  scene.add(group);
- people.push({group,legs,phase:index*.8,hitboxes:[torso,head,vest]});
+ people.push({group,legs,phase:index*.8,hitboxes:[torso,head,vest],health:100});
 }
 [[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]].forEach((p,i)=>makePerson(p[0],p[1],i));
 /* Six detailed tactical operators */
@@ -325,13 +325,13 @@ function createOperator(def,x,z,index){
 // Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
 const weaponTypes={
- pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:260,kind:'pistol'},
- rifle:{name:'FUZIL',mag:30,reserve:90,damage:28,rate:125,kind:'rifle'},
- smg:{name:'SUBMETRALHADORA',mag:35,reserve:105,damage:21,rate:85,kind:'smg'},
- shotgun:{name:'ESCOPETA',mag:8,reserve:32,damage:14,rate:650,kind:'shotgun'},
- sniper:{name:'PRECISÃO',mag:5,reserve:20,damage:100,rate:900,kind:'sniper'}
+ pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:280,reloadMs:1150,spread:.008,pellets:1,range:75,move:1,mode:'semi',kind:'pistol'},
+ rifle:{name:'FUZIL DE ASSALTO',mag:30,reserve:90,damage:28,rate:105,reloadMs:1750,spread:.014,pellets:1,range:115,move:.94,mode:'auto',kind:'rifle'},
+ smg:{name:'SUBMETRALHADORA',mag:35,reserve:105,damage:21,rate:72,reloadMs:1450,spread:.022,pellets:1,range:65,move:1.04,mode:'auto',kind:'smg'},
+ shotgun:{name:'ESCOPETA',mag:8,reserve:32,damage:11,rate:620,reloadMs:2100,spread:.075,pellets:9,range:28,move:.91,mode:'semi',kind:'shotgun'},
+ sniper:{name:'RIFLE DE PRECISÃO',mag:5,reserve:20,damage:100,rate:1050,reloadMs:2300,spread:.002,pellets:1,range:190,move:.78,mode:'semi',kind:'sniper'}
 };
-let currentWeapon='pistol',ammo=15,reserveAmmo=60;
+let currentWeapon='pistol',ammo=15,reserveAmmo=60,reloading=false,reloadToken=0,isFiring=false;
 function buildWeaponModel(group,type,color=0x30383c){
  while(group.children.length){const child=group.children.pop();child.geometry?.dispose?.();}
  const dark=mat(color,.48),metal=mat(0x171d20,.34),accent=mat(0x59645f,.55);
@@ -365,7 +365,7 @@ for(const side of [-1,1]){
  glove.position.set(.32+side*.12,-.39,-.55);arms.add(glove);
 }
 scene.add(camera);
-function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name;}
+function updateAmmoHud(){const d=weaponTypes[currentWeapon];document.querySelector('#ammo').textContent=ammo+' / '+reserveAmmo;let label=document.querySelector('#weapon-name');if(!label){label=document.createElement('div');label.id='weapon-name';label.style.cssText='position:fixed;right:24px;bottom:68px;color:#c5f36b;font:800 13px sans-serif;letter-spacing:1.5px;text-shadow:0 2px 5px #000;z-index:8';root.appendChild(label);}label.textContent=d.name+' · '+(d.mode==='auto'?'AUTOMÁTICO':'SEMIAUTOMÁTICO');}
 const pickupHint=document.createElement('div');pickupHint.id='pickup-hint';pickupHint.style.cssText='position:fixed;left:50%;bottom:22%;transform:translateX(-50%);padding:10px 16px;background:#101a1ddd;border:1px solid #c5f36b;color:#fff;font:700 13px sans-serif;letter-spacing:1px;display:none;z-index:12;pointer-events:none';root.appendChild(pickupHint);
 const worldPickups=[];
 function createWorldWeapon(type,x,z){
@@ -419,18 +419,55 @@ document.querySelector('#start').addEventListener('click',()=>renderer.domElemen
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;start.style.display=locked?'none':'grid';});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyE'&&locked)pickupWeapon();
- if(e.code==='KeyR'&&ammo<weaponTypes[currentWeapon].mag){const need=weaponTypes[currentWeapon].mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;updateAmmoHud();notify(take?'RECARREGANDO':'SEM RESERVA');}
+ if(e.code==='KeyR')reloadWeapon();
 });
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));});
-document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;const now=performance.now(),def=weaponTypes[currentWeapon];if(now-lastShot<def.rate)return;lastShot=now;if(ammo<=0){notify('SEM MUNIÇÃO · PRESSIONE R');return}ammo--;updateAmmoHud();const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);const hit=ray.intersectObjects(people.flatMap(p=>p.hitboxes),false)[0];if(hit){const person=people.find(p=>p.hitboxes.includes(hit.object));if(person){scene.remove(person.group);people.splice(people.indexOf(person),1);notify('ALVO NEUTRALIZADO · '+def.name)}}else notify('DISPARO');gun.position.z=-.48;setTimeout(()=>gun.position.z=-.58,65);});
+function reloadWeapon(){
+ const def=weaponTypes[currentWeapon];
+ if(reloading||ammo>=def.mag||reserveAmmo<=0){if(reserveAmmo<=0)notify('SEM MUNIÇÃO RESERVA');return;}
+ reloading=true;const token=++reloadToken;notify('RECARREGANDO · '+def.name);
+ setTimeout(()=>{if(token!==reloadToken)return;const need=def.mag-ammo,take=Math.min(need,reserveAmmo);ammo+=take;reserveAmmo-=take;reloading=false;updateAmmoHud();notify('RECARREGADO');},def.reloadMs);
+}
+function fireWeapon(){
+ if(!locked||reloading)return;
+ const now=performance.now(),def=weaponTypes[currentWeapon];
+ if(now-lastShot<def.rate)return;
+ if(ammo<=0){if(!fireWeapon.emptyNotice){notify('SEM MUNIÇÃO · PRESSIONE R');fireWeapon.emptyNotice=true;}return;}
+ fireWeapon.emptyNotice=false;lastShot=now;ammo--;updateAmmoHud();
+ const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
+ const directions=[];
+ for(let i=0;i<def.pellets;i++){
+  const spread=def.spread;
+  directions.push(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread));
+ }
+ let hitAny=false;
+ for(const offset of directions){
+  const ray=new THREE.Raycaster();ray.setFromCamera(offset,camera);ray.far=def.range;
+  const hit=ray.intersectObjects(targets.map(t=>t.object),false)[0];if(!hit)continue;
+  const target=targets.find(t=>t.object===hit.object);if(!target||target.person.health<=0)continue;
+  const headshot=hit.object===target.person.hitboxes[1];
+  target.person.health-=def.damage*(headshot?2:1)/def.pellets;hitAny=true;
+  if(target.person.health<=0){
+   scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);
+   notify((headshot?'TIRO NA CABEÇA · ':'ALVO NEUTRALIZADO · ')+def.name);
+  }else if(headshot)notify('TIRO NA CABEÇA');
+ }
+ gun.position.z=-.48;gun.rotation.x=-Math.min(.12,def.damage/900);
+ setTimeout(()=>{gun.position.z=-.58;gun.rotation.x=0;},75);
+ if(!hitAny)notify('DISPARO · '+def.name);
+}
+document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;isFiring=true;fireWeapon();});
+document.addEventListener('mouseup',e=>{if(e.button===0)isFiring=false;});
+document.addEventListener('pointerlockchange',()=>{if(!locked)isFiring=false;});
 const clock=new THREE.Clock();
 function collides(pos){return buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&Math.abs(pos.z-b.z)<b.d/2+1.1)}
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ if(locked&&isFiring&&weaponTypes[currentWeapon].mode==='auto')fireWeapon();
  people.forEach(p=>{p.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(clock.elapsedTime*1.8+p.phase+i*Math.PI)*.025;});});
  if(locked){
-  const speed=(keys.ShiftLeft||keys.ShiftRight?10:6)*dt;
+  const speed=(keys.ShiftLeft||keys.ShiftRight?10:6)*weaponTypes[currentWeapon].move*dt;
   const forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y));
   const right=new THREE.Vector3(Math.cos(camera.rotation.y),0,-Math.sin(camera.rotation.y));
   const move=new THREE.Vector3();
