@@ -39,3 +39,12 @@ Os quatro modelos abaixo são carregados como GLB rigado; todos são publicados 
 | Pedestres civis | Woman in Knit Sweater and Jeans | https://grab3d.com/dl/woman-in-sweater-rigged/woman-in-sweater-rigged.glb | https://grab3d.com/models/characters/woman-in-sweater/ |
 
 Os modelos de soldado têm animações de caminhada e corrida; os civis também incluem ciclos walk/run. Os NPCs civis usam o ciclo de caminhada enquanto percorrem suas rotas. Sombras dinâmicas dos meshes dos personagens externos ficam desativadas para reduzir o custo de renderização em GPUs integradas.
+
+## Civis humanos com rostos e expressões faciais
+
+- Microsoft Rocketbox Avatar Library, via projeto Avatar Studio: https://github.com/memoriesrohit/avatar-studio
+- Modelos usados: Andre, Carlos, Emma e Priya (arquivos GLB em `models/`).
+- Licença: MIT para os modelos derivados e animações Rocketbox; o projeto de integração também inclui avisos de terceiros.
+- Cada personagem tem rig humanoide, 52 blendshapes ARKit, piscadas e animações mocap, incluindo Idle e Walk.
+- No jogo, os pedestres alternam entre quatro aparências em vez de repetir somente dois modelos. O código aplica piscadas, microexpressões e pequenos movimentos dos olhos/cabeça.
+- Os GLBs são carregados diretamente do repositório público de origem e clonados por esqueleto para compartilhar geometrias e materiais entre instâncias.
