@@ -187,6 +187,28 @@ function makePerson(x,z,index){
  people.push({group,legs,phase:index*.8,hitboxes:[torso,head,vest]});
 }
 [[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]].forEach((p,i)=>makePerson(p[0],p[1],i));
+/* Six detailed tactical operators */
+const operatorRoster=[{name:'VARGAS',role:'ASSALTO',primary:0x394b45,secondary:0x202b2a,accent:0xc5a66a,gear:'rifle'},{name:'MAYA',role:'MÉDICA',primary:0x53665b,secondary:0x273b36,accent:0xd6ddd0,gear:'medic'},{name:'GHOST',role:'RECONHECIMENTO',primary:0x4b555e,secondary:0x242c33,accent:0x8aa3a1,gear:'recon'},{name:'ROCHA',role:'ENGENHEIRO',primary:0x665b49,secondary:0x292d2b,accent:0xd0a65c,gear:'tech'},{name:'NOVA',role:'CONTENÇÃO',primary:0x354b61,secondary:0x1e2934,accent:0x9bb7c5,gear:'shield'},{name:'ATLAS',role:'BREACHER',primary:0x5b5147,secondary:0x252729,accent:0xb6a17a,gear:'heavy'}];
+const operatorModels=[];
+function createOperator(def,x,z,index){
+ const group=new THREE.Group();group.position.set(x,0,z);
+ const fabric=new THREE.MeshStandardMaterial({color:def.primary,roughness:.88}),dark=new THREE.MeshStandardMaterial({color:def.secondary,roughness:.82}),armor=new THREE.MeshStandardMaterial({color:0x30383a,metalness:.24,roughness:.62}),accent=new THREE.MeshStandardMaterial({color:def.accent,metalness:.18,roughness:.55}),skin=new THREE.MeshStandardMaterial({color:index===1?0x9b694f:0xb98262,roughness:.9}),glass=new THREE.MeshStandardMaterial({color:0x182a32,metalness:.35,roughness:.2});
+ function part(geo,material,xp,yp,zp,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,material);m.position.set(xp,yp,zp);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;group.add(m);return m;}
+ for(const side of [-1,1]){part(new THREE.BoxGeometry(.25,.72,.29),dark,side*.19,.56,0);part(new THREE.BoxGeometry(.29,.18,.4),armor,side*.19,.16,-.055);part(new THREE.BoxGeometry(.29,.22,.13),accent,side*.19,.68,.16);part(new THREE.BoxGeometry(.31,.28,.34),armor,side*.19,.91,0);part(new THREE.BoxGeometry(.12,.3,.3),fabric,side*.19,1.13,0);}
+ part(new THREE.BoxGeometry(.72,.78,.37),fabric,0,1.43,0);part(new THREE.BoxGeometry(.78,.57,.42),armor,0,1.48,-.015);part(new THREE.BoxGeometry(.46,.48,.045),dark,0,1.5,.225);
+ for(let row=0;row<2;row++)for(let col=-1;col<=1;col++)part(new THREE.BoxGeometry(.17,.16,.09),accent,col*.22,1.27+row*.2,.255);
+ part(new THREE.BoxGeometry(.19,.2,.1),accent,-.29,1.53,.02);
+ for(const side of [-1,1]){part(new THREE.SphereGeometry(.2,10,8),armor,side*.48,1.76,0,1,.78,1);const arm=part(new THREE.CylinderGeometry(.105,.14,.58,9),fabric,side*.49,1.38,0);arm.rotation.z=side*-.12;part(new THREE.BoxGeometry(.2,.2,.22),dark,side*.5,1.08,-.015);part(new THREE.BoxGeometry(.22,.12,.24),accent,side*.49,1.79,.015);}
+ part(new THREE.CylinderGeometry(.105,.12,.16,10),skin,0,1.89,0);part(new THREE.SphereGeometry(.205,14,12),skin,0,2.12,0,1,.98,.9);part(new THREE.SphereGeometry(.235,14,9,0,Math.PI*2,0,Math.PI/2),dark,0,2.22,0,1.08,.78,1.05);part(new THREE.BoxGeometry(.32,.075,.12),accent,0,2.27,.16);part(new THREE.BoxGeometry(.32,.095,.12),glass,0,2.12,.177,1,.72,1);
+ for(const side of [-1,1]){part(new THREE.CylinderGeometry(.065,.065,.09,10),armor,side*.205,2.1,0).rotation.z=Math.PI/2;part(new THREE.BoxGeometry(.09,.18,.08),dark,side*.21,1.98,0);}
+ part(new THREE.BoxGeometry(.48,.62,.22),dark,0,1.48,-.29);part(new THREE.BoxGeometry(.16,.3,.12),accent,.22,1.53,-.31);part(new THREE.CylinderGeometry(.025,.025,.55,6),armor,-.3,1.85,-.28);
+ if(def.gear==='medic'){part(new THREE.BoxGeometry(.22,.22,.035),new THREE.MeshStandardMaterial({color:0xe7e9df}),-.01,1.5,.28);part(new THREE.BoxGeometry(.055,.16,.04),new THREE.MeshStandardMaterial({color:0xb83b35}),-.01,1.5,.31);part(new THREE.BoxGeometry(.16,.055,.04),new THREE.MeshStandardMaterial({color:0xb83b35}),-.01,1.5,.31);part(new THREE.BoxGeometry(.28,.35,.2),new THREE.MeshStandardMaterial({color:0xb9c8bd}),-.43,1.25,-.05);}else if(def.gear==='recon'){part(new THREE.CylinderGeometry(.035,.035,.75,8),armor,.39,1.35,-.12);part(new THREE.BoxGeometry(.22,.12,.16),glass,.39,1.68,.02);}else if(def.gear==='tech'){part(new THREE.BoxGeometry(.27,.28,.2),accent,.42,1.35,-.08);part(new THREE.CylinderGeometry(.08,.08,.12,12),armor,.42,1.52,.02);}else if(def.gear==='shield'){part(new THREE.BoxGeometry(.2,.52,.1),new THREE.MeshStandardMaterial({color:0x263f50,metalness:.45,roughness:.3}),-.48,1.35,.18);part(new THREE.BoxGeometry(.1,.35,.04),accent,-.48,1.35,.24);}else if(def.gear==='heavy'){part(new THREE.BoxGeometry(.82,.22,.48),dark,0,1.94,-.04);part(new THREE.BoxGeometry(.35,.24,.24),accent,.43,1.3,-.1);}else{part(new THREE.BoxGeometry(.42,.1,.12),accent,.28,1.7,-.02);}
+ const weapon=part(new THREE.BoxGeometry(.12,.12,.78),dark,.34,1.22,.22);weapon.rotation.x=-.2;weapon.rotation.z=-.18;part(new THREE.CylinderGeometry(.025,.025,.32,8),armor,.34,1.23,.62).rotation.x=Math.PI/2;
+ part(new THREE.CylinderGeometry(.48,.52,.045,20),new THREE.MeshStandardMaterial({color:0x151b1d,roughness:1}),0,.025,0);
+ group.rotation.y=Math.PI+index*.16;scene.add(group);operatorModels.push({group,def});
+}
+[[-4,-7],[4,-7],[-7,7],[7,7],[-12,-1],[12,1]].forEach((p,i)=>createOperator(operatorRoster[i],p[0],p[1],i));
+
 const gun=new THREE.Group();
 const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.7),mat(0x20272a));gun.add(gunBody);
 const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.55,8),mat(0x111619));barrel.rotation.x=Math.PI/2;barrel.position.z=-.55;gun.add(barrel);
@@ -214,6 +236,7 @@ function drawMinimap(){
  ctx.fillStyle='#c5f36b';ctx.strokeStyle='#10170a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
 
+let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
 document.querySelector('#start').addEventListener('click',()=>renderer.domElement.requestPointerLock());
