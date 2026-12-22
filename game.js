@@ -265,3 +265,44 @@ function animate(){
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+/* Sistema local de skins, inventário persistente e caixas cosméticas */
+const cosmeticCatalog=[
+ {id:'op_urban',name:'Urbano Grafite',kind:'operator',rarity:'COMUM',color:0x58615e,desc:'Camuflagem urbana cinza.'},
+ {id:'op_woodland',name:'Mata Fechada',kind:'operator',rarity:'RARO',color:0x526b45,desc:'Tons verdes para ambientes externos.'},
+ {id:'op_desert',name:'Areia Tática',kind:'operator',rarity:'ÉPICO',color:0xb69a68,desc:'Acabamento desértico.'},
+ {id:'op_arctic',name:'Frente Ártica',kind:'operator',rarity:'LENDÁRIO',color:0xa9c2c5,desc:'Visual claro de edição especial.'},
+ {id:'wp_black',name:'Carbono',kind:'weapon',rarity:'COMUM',color:0x30383c,desc:'Acabamento preto fosco.'},
+ {id:'wp_copper',name:'Cobre Escovado',kind:'weapon',rarity:'RARO',color:0x986345,desc:'Metal acobreado.'},
+ {id:'wp_neon',name:'Pulso Elétrico',kind:'weapon',rarity:'ÉPICO',color:0x397d79,desc:'Detalhes verde-azulados.'},
+ {id:'wp_gold',name:'Ouro de Operação',kind:'weapon',rarity:'LENDÁRIO',color:0xb99b45,desc:'Acabamento dourado.'}
+];
+const defaultInventory={owned:['op_urban','wp_black'],equipped:{operator:'op_urban',weapon:'wp_black'},crates:1};
+let inventory;try{inventory=JSON.parse(localStorage.getItem('lastblock_inventory'))||defaultInventory;}catch{inventory={...defaultInventory,owned:[...defaultInventory.owned],equipped:{...defaultInventory.equipped}};}
+function saveInventory(){localStorage.setItem('lastblock_inventory',JSON.stringify(inventory));document.querySelector('#crate-count').textContent=inventory.crates;}
+let arsenalTab='operator',highlightedSkin=null;
+const arsenalContent=document.querySelector('#arsenal-content'),crateContent=document.querySelector('#crate-content');
+function applyCosmetics(){
+ const opSkin=cosmeticCatalog.find(s=>s.id===inventory.equipped.operator);
+ const wpSkin=cosmeticCatalog.find(s=>s.id===inventory.equipped.weapon);
+ const selectedModel=operatorModels[selectedOperator];
+ if(selectedModel&&opSkin){selectedModel.group.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){const n=o.material.clone();if(o.position.y>1.05&&o.position.y<1.85)n.color.setHex(opSkin.color);o.material=n;}});}
+ if(wpSkin){gun.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){o.material=o.material.clone();o.material.color.setHex(wpSkin.color);}});}
+}
+function renderArsenal(){
+ const owned=cosmeticCatalog.filter(s=>s.kind===arsenalTab&&inventory.owned.includes(s.id));
+ const equipped=inventory.equipped[arsenalTab];
+ if(!highlightedSkin||!owned.some(s=>s.id===highlightedSkin))highlightedSkin=equipped;
+ const current=cosmeticCatalog.find(s=>s.id===highlightedSkin)||owned[0];
+ const figure=document.querySelector('#skin-preview-figure');figure.classList.toggle('weapon-preview',arsenalTab==='weapon');
+ figure.style.background=current?(arsenalTab==='weapon'?'linear-gradient(90deg,#252a2c,'+new THREE.Color(current.color).getStyle()+',#252a2c)':new THREE.Color(current.color).getStyle()):'#30383a';
+ document.querySelector('#skin-preview-name').textContent=current?current.name:'SEM SKIN';
+ document.querySelector('#skin-preview-desc').textContent=current?current.rarity+' · '+current.desc:'Abra caixas para obter itens.';
+ document.querySelector('#skin-list').innerHTML=owned.map(s=>'<button class="skin-item '+(s.id===highlightedSkin?'selected':'')+'" data-skin="'+s.id+'">'+s.name+'<small>'+s.rarity+(s.id===equipped?' · EQUIPADA':'')+'</small></button>').join('')||'<small>Nenhuma skin nesta categoria.</small>';
+ document.querySelectorAll('.skin-item').forEach(b=>b.addEventListener('click',()=>{highlightedSkin=b.dataset.skin;renderArsenal();}));
+ document.querySelector('#equip-skin').textContent=highlightedSkin===equipped?'SKIN JÁ EQUIPADA':'EQUIPAR SKIN';
+}
+document.querySelectorAll('.arsenal-tab').forEach(b=>b.addEventListener('click',()=>{arsenalTab=b.dataset.tab;document.querySelectorAll('.arsenal-tab').forEach(x=>x.classList.toggle('active',x===b));const crates=arsenalTab==='crates';arsenalContent.hidden=crates;crateContent.hidden=!crates;if(!crates)renderArsenal();}));
+document.querySelector('#equip-skin').addEventListener('click',()=>{if(!highlightedSkin)return;inventory.equipped[arsenalTab]=highlightedSkin;saveInventory();applyCosmetics();renderArsenal();notify('SKIN EQUIPADA');});
+document.querySelector('#open-crate').addEventListener('click',()=>{if(inventory.crates<=0){document.querySelector('#crate-result').textContent='Você não tem caixas disponíveis.';return;}inventory.crates--;const pool=cosmeticCatalog.filter(s=>!inventory.owned.includes(s.id));const item=(pool.length?pool:cosmeticCatalog)[Math.floor(Math.random()*(pool.length?pool.length:cosmeticCatalog.length))];if(!inventory.owned.includes(item.id)){inventory.owned.push(item.id);document.querySelector('#crate-result').textContent='ITEM RECEBIDO: '+item.name+' · '+item.rarity;}else{document.querySelector('#crate-result').textContent='REPETIDA: '+item.name+' · convertida em crédito demonstrativo.';}saveInventory();});
+saveInventory();renderArsenal();
