@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1118">
+  <title>OPERAÇÃO: LAST BLOCK</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body class="game-page">
+  <main id="game">
+    <div id="hud">
+      <header><div class="brand"><span class="brand-mark">LB</span><div><strong>OPERAÇÃO: LAST BLOCK</strong><small>PROTÓTIPO DE COMBATE · ALPHA 0.1</small></div></div><div class="round"><span>FASE DE TESTE</span><b id="timer">02:00</b></div></header>
+      <section class="mission"><span class="dot"></span><span id="status">ÁREA DE OPERAÇÕES · EXPLORE A CIDADE</span></section>
+      <canvas id="minimap" width="220" height="220" aria-label="Minimapa da cidade"></canvas>
+      <div class="crosshair"><i></i><i></i></div>
+      <div class="bottom-hud"><div class="stat"><small>VIDA</small><b id="health">100</b></div><div class="stat"><small>EQUIPE</small><b>POLÍCIA</b></div><div class="stat"><small>MUNIÇÃO</small><b id="ammo">30 / 90</b></div></div>
+      <div id="start-screen" class="overlay">
+        <div class="game-entry"><span class="eyebrow">OPERAÇÃO: LAST BLOCK · ARENA</span><h1>PRONTO PARA A OPERAÇÃO?</h1><p>Entre no treino local. Use WASD para mover, mouse para olhar, botão esquerdo para disparar e ESC para liberar o cursor.</p><button id="start" type="button"><span>ENTRAR NO JOGO</span><b>→</b></button><a href="./index.html">← VOLTAR AO LOBBY</a></div>
+      </div>
+      <a id="return-lobby" href="./index.html" aria-label="Voltar ao lobby">⌂ <span>LOBBY</span></a>
+      <div id="toast" aria-live="polite"></div>
+    </div>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
