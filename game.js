@@ -1331,10 +1331,12 @@ function fireWeapon(){
   casing.position.copy(camera.position).add(right.clone().multiplyScalar(.43)).add(up.clone().multiplyScalar(-.18));casing.quaternion.copy(camera.quaternion);scene.add(casing);
   shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.25+Math.random()).add(up.multiplyScalar(.9+Math.random()*.5)),life:7.5,bounces:0});
  }
- // Raycast independente dos alvos: impactos em paredes deixam marcas visíveis.
- const wallRay=new THREE.Raycaster();wallRay.setFromCamera(new THREE.Vector2(0,0),camera);wallRay.far=def.range;
- const wallHit=wallRay.intersectObjects(buildingMeshes,false)[0];if(wallHit)createWallBulletImpact(wallHit);
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
+ // A marca só aparece se a parede estiver antes de qualquer personagem no eixo do disparo.
+ const wallRay=new THREE.Raycaster();wallRay.setFromCamera(new THREE.Vector2(0,0),camera);wallRay.far=def.range;
+ const wallHit=wallRay.intersectObjects(buildingMeshes,false)[0];
+ const centerTargetHit=wallRay.intersectObjects(targets.map(t=>t.object),false)[0];
+ if(wallHit&&(!centerTargetHit||wallHit.distance<centerTargetHit.distance))createWallBulletImpact(wallHit);
  const directions=[];
  for(let i=0;i<def.pellets;i++){
   const movingPenalty=(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD)?1.35:1;
@@ -1389,7 +1391,7 @@ function animate(){
    const sideA={x:p.group.position.x+(-dz/distance)*step,z:p.group.position.z+(dx/distance)*step};
    const sideB={x:p.group.position.x+(dz/distance)*step,z:p.group.position.z+(-dx/distance)*step};
    const detour=[sideA,sideB].find(q=>insideStreetBounds(q.x,q.z)&&!blockedByBuilding(q.x,q.z,.48));
-   if(detour){p.group.position.x=detour.x;p.group.position.z=detour.z;p.group.rotation.y=Math.atan2(detour.x-p.group.position.x,detour.z-p.group.position.z);}
+   if(detour){const mx=detour.x-p.group.position.x,mz=detour.z-p.group.position.z;p.group.position.x=detour.x;p.group.position.z=detour.z;p.group.rotation.y=Math.atan2(mx,mz);}
    else p.npcTarget=(p.npcTarget+1)%p.npcRoute.length;
   }
  });
