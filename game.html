@@ -37,30 +37,17 @@
   </main>
 <script>
 (function(){
-  function bindGameStart(){
-    const button=document.getElementById('start');
-    const overlay=document.getElementById('start-screen');
-    const canvas=document.querySelector('#game canvas');
-    if(!button||!overlay||!canvas)return;
-    button.addEventListener('click',function(){
-      document.body.classList.add('game-started');
-      overlay.style.display='none';
-      try {
-        const result=canvas.requestPointerLock();
-        if(result&&typeof result.catch==='function')result.catch(function(){
-          document.body.classList.remove('game-started');
-          overlay.style.display='grid';
-          alert('O navegador bloqueou o controle do mouse. Clique em ENTRAR NO JOGO novamente e permita o controle.');
-        });
-      } catch(error) {
-        document.body.classList.remove('game-started');
-        overlay.style.display='grid';
-        alert('Não foi possível iniciar o controle do jogo: '+error.message);
-      }
-    });
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindGameStart,{once:true});
-  else bindGameStart();
+  const showBootError=function(message){
+    let panel=document.getElementById('boot-error');
+    if(!panel){panel=document.createElement('section');panel.id='boot-error';panel.style.cssText='position:fixed;z-index:99999;inset:0;display:grid;place-items:center;padding:24px;background:#080d12;color:#eef2ed;font:14px Arial,sans-serif;text-align:center';
+      panel.innerHTML='<div style="max-width:560px;padding:30px;background:#121e25;border:1px solid #c7e87966"><div style="color:#c7e879;letter-spacing:2px;font-weight:bold">LAST BLOCK · DIAGNÓSTICO</div><h1 style="font-size:26px">O MOTOR 3D NÃO INICIOU</h1><p id="boot-error-message" style="color:#b8c2c8;line-height:1.6"></p><p style="color:#89969e;font-size:12px">Verifique sua conexão e tente recarregar a página com Ctrl + Shift + R.</p><button onclick="location.reload()" style="padding:13px 22px;background:#c7e879;border:0;font-weight:bold;cursor:pointer">RECARREGAR JOGO</button><p><a href="./index.html" style="color:#c7e879">VOLTAR AO LOBBY</a></p></div>';
+      document.body.appendChild(panel);
+    }
+    panel.querySelector('#boot-error-message').textContent=message;
+  };
+  window.addEventListener('error',function(e){if(!window.__LAST_BLOCK_READY__)showBootError('Erro de inicialização: '+(e.message||'falha desconhecida'));});
+  window.addEventListener('unhandledrejection',function(e){if(!window.__LAST_BLOCK_READY__)showBootError('Falha ao carregar o motor 3D: '+(e.reason&&e.reason.message||e.reason||'erro desconhecido'));});
+  setTimeout(function(){if(!window.__LAST_BLOCK_READY__)showBootError('O motor 3D não respondeu. Isso pode ser bloqueio do WebGL ou falha ao baixar a biblioteca 3D.');},12000);
 })();
 </script>
 

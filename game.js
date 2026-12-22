@@ -1,4 +1,10 @@
-import * as THREE from 'three';
+let THREE;
+try {
+ THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+} catch (primaryError) {
+ console.warn('CDN principal indisponível; tentando servidor alternativo.',primaryError);
+ THREE = await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+}
 
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
@@ -22,6 +28,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 renderer.info.autoReset = true;
+renderer.domElement.id='game-canvas';
 root.prepend(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.25));
@@ -789,7 +796,14 @@ function drawMinimap(){
 let selectedOperator=0;const operatorCards=[...document.querySelectorAll('.operator-card')];const operatorDescriptions=[['VARGAS · ASSALTO','Operador de entrada com colete modular e equipamento de combate.'],['MAYA · MÉDICA','Especialista de suporte com bolsa médica e identificação de socorro.'],['GHOST · RECONHECIMENTO','Observador equipado para reconhecimento e vigilância de longa distância.'],['ROCHA · ENGENHEIRO','Especialista técnico com ferramentas e dispositivos de campo.'],['NOVA · CONTENÇÃO','Operadora de resposta especial com proteção e equipamento de controle.'],['ATLAS · BREACHER','Especialista de entrada pesada com proteção reforçada.']];operatorCards.forEach(card=>card.addEventListener('click',()=>{selectedOperator=Number(card.dataset.operator);sleeveMat.color.setHex(operatorRoster[selectedOperator].primary);gloveMat.color.setHex(operatorRoster[selectedOperator].secondary);operatorCards.forEach((c,i)=>c.classList.toggle('active',i===selectedOperator));const d=operatorDescriptions[selectedOperator];document.querySelector('#operator-detail').innerHTML='<b>'+d[0]+'</b><span>'+d[1]+'</span>';document.querySelector('#lobby-selected-name').textContent=operatorRoster[selectedOperator].name;document.querySelector('#lobby-selected-role').textContent=operatorRoster[selectedOperator].role;refreshLobbyOperatorStage();notify('OPERADOR SELECIONADO · '+operatorRoster[selectedOperator].name);}));
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
-const startButton=document.querySelector('#start');if(startButton&&!isGamePage)startButton.addEventListener('click',()=>{location.href='./game.html';});
+const startButton=document.querySelector('#start');
+if(startButton)startButton.addEventListener('click',()=>{
+ if(!isGamePage){location.href='./game.html';return;}
+ try{
+  const result=renderer.domElement.requestPointerLock();
+  if(result&&typeof result.catch==='function')result.catch(error=>notify('NÃO FOI POSSÍVEL ATIVAR O MOUSE: '+error.message));
+ }catch(error){notify('ERRO AO INICIAR: '+error.message);}
+ });
 if(!isGamePage)document.querySelector('#return-lobby').addEventListener('click',()=>{location.href='./index.html';});
 const findMatchButton=document.querySelector('#find-match');if(findMatchButton)findMatchButton.addEventListener('click',()=>{const f=document.querySelector('#lobby-feedback');f.textContent='MATCHMAKING ONLINE AINDA NÃO CONECTADO. O modo multijogador será ativado em uma próxima etapa.';notify('SERVIÇO DE PARTIDAS ONLINE INDISPONÍVEL');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(locked){start.style.display='none';document.body.classList.remove('lobby-mode');}else{start.style.display=isGamePage?'grid':'block';showLobby();}});
@@ -889,6 +903,8 @@ function animate(){
 selectMap(0,false);
 showLobby();
 animate();
+window.__LAST_BLOCK_READY__=true;
+window.__LAST_BLOCK_BOOT_ERROR__=null;
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 /* Sistema local de skins, inventário persistente e caixas cosméticas */
