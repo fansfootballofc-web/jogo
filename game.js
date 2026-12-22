@@ -16,7 +16,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = true;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
@@ -313,110 +314,149 @@ const operatorRoster=[
 const operatorModels=[];
 function createDetailedHuman(def,x,z,index,trainingTarget=false){
  const group=new THREE.Group();group.position.set(x,0,z);
- const fabric=new THREE.MeshStandardMaterial({color:def.primary,roughness:.92});
- const dark=new THREE.MeshStandardMaterial({color:def.secondary,roughness:.84});
- const armor=new THREE.MeshStandardMaterial({color:0x30383a,metalness:.2,roughness:.66});
- const accent=new THREE.MeshStandardMaterial({color:def.accent,metalness:.16,roughness:.58});
- const skin=new THREE.MeshStandardMaterial({color:index%3===1?0x8d604c:0xa9795d,roughness:.94});
- const glass=new THREE.MeshStandardMaterial({color:0x15252d,metalness:.45,roughness:.18});
- const rubber=new THREE.MeshStandardMaterial({color:0x14191b,roughness:1});
- const add=(parent,geo,material,pos,scale=[1,1,1],rot=null)=>{
+ const fabric=new THREE.MeshStandardMaterial({color:def.primary,roughness:.96});
+ const fabricDark=new THREE.MeshStandardMaterial({color:def.secondary,roughness:.94});
+ const armor=new THREE.MeshStandardMaterial({color:0x30383a,metalness:.24,roughness:.7});
+ const armorEdge=new THREE.MeshStandardMaterial({color:0x596164,metalness:.48,roughness:.52});
+ const accent=new THREE.MeshStandardMaterial({color:def.accent,metalness:.18,roughness:.62});
+ const skin=new THREE.MeshStandardMaterial({color:[0x986b55,0xb17d62,0x78513f,0xc08d70][index%4],roughness:.9});
+ const skinShade=new THREE.MeshStandardMaterial({color:[0x76503f,0x8b604c,0x5b3d31,0x946b55][index%4],roughness:.95});
+ const rubber=new THREE.MeshStandardMaterial({color:0x15191b,roughness:1});
+ const glass=new THREE.MeshStandardMaterial({color:0x172b35,metalness:.5,roughness:.2});
+ const add=(parent,geo,material,pos,scale=[1,1,1],rot=null,cast=true)=>{
   const m=new THREE.Mesh(geo,material);m.position.set(...pos);m.scale.set(...scale);
-  if(rot)m.rotation.set(...rot);m.castShadow=scale[0]>.2&&scale[1]>.2;m.receiveShadow=scale[0]>.28&&scale[1]>.28;parent.add(m);return m;
+  if(rot)m.rotation.set(...rot);m.castShadow=cast;m.receiveShadow=cast;parent.add(m);return m;
  };
- const capsule=(parent,r,len,material,pos,rot=null)=>add(parent,new THREE.CapsuleGeometry(r,len,4,8),material,pos,[1,1,1],rot);
- // Botas, pernas e joelheiras em pivôs independentes.
+ const capsule=(parent,r,len,material,pos,rot=null)=>add(parent,new THREE.CapsuleGeometry(r,len,5,10),material,pos,[1,1,1],rot);
+ const box=(parent,material,pos,size,rot=null)=>add(parent,new THREE.BoxGeometry(...size),material,pos,[1,1,1],rot);
+ const cylinder=(parent,material,pos,r1,r2,len,rot=null)=>add(parent,new THREE.CylinderGeometry(r1,r2,len,10),material,pos,[1,1,1],rot);
  const legs=[],arms=[];
+ // Botas de combate com sola, biqueira, ilhós e cadarços.
  for(const side of [-1,1]){
-  const hip=new THREE.Group();hip.position.set(side*.19,.98,0);group.add(hip);
-  capsule(hip,.135,.43,fabric,[0,-.23,0]);
-  add(hip,new THREE.BoxGeometry(.29,.23,.34),armor,[0,-.42,.025]);
+  const hip=new THREE.Group();hip.position.set(side*.205,1.02,0);group.add(hip);
+  capsule(hip,.145,.46,fabric,[0,-.22,0]);
+  box(hip,armor,[0,-.43,.035],[.31,.2,.34]);
   const shin=new THREE.Group();shin.position.set(0,-.48,0);hip.add(shin);
-  capsule(shin,.105,.34,dark,[0,-.18,0]);
-  add(shin,new THREE.BoxGeometry(.25,.12,.27),armor,[0,-.13,.075]);
-  add(shin,new THREE.BoxGeometry(.27,.16,.42),rubber,[0,-.43,.09]);
-  add(shin,new THREE.BoxGeometry(.29,.07,.38),armor,[0,-.49,.1]);
+  capsule(shin,.112,.36,fabricDark,[0,-.17,0]);
+  box(shin,armor,[0,-.15,.085],[.25,.22,.12]);
+  box(shin,armorEdge,[0,-.15,.15],[.19,.1,.035]);
+  box(shin,rubber,[0,-.43,.11],[.29,.15,.43]);
+  box(shin,armor,[0,-.51,.08],[.31,.065,.46]);
+  for(let lace=0;lace<4;lace++)box(shin,armorEdge,[0,-.34+lace*.045,.333],[.16,.018,.012]);
   legs.push({hip,shin});
-  const arm=new THREE.Group();arm.position.set(side*.43,1.64,0);arm.rotation.z=side*-.13;group.add(arm);
-  capsule(arm,.105,.34,fabric,[0,-.22,0],[0,0,side*-.08]);
-  add(arm,new THREE.SphereGeometry(.12,10,8),armor,[0,-.43,.015]);
+  // Joelheiras flutuantes, tiras e bolsos de perna.
+  box(hip,armor,[0,-.47,.145],[.24,.2,.07]);
+  box(hip,armorEdge,[0,-.47,.185],[.17,.045,.025]);
+  box(hip,fabricDark,[side*.13,-.23,-.015],[.11,.24,.2]);
+  box(hip,armor,[side*.14,-.23,.09],[.13,.18,.045]);
+  // Braços articulados com cotoveleiras, antebraço e luvas.
+  const arm=new THREE.Group();arm.position.set(side*.43,1.68,0);arm.rotation.z=side*-.12;group.add(arm);
+  capsule(arm,.115,.36,fabric,[0,-.2,0],[0,0,side*-.07]);
+  capsule(arm,.12,.1,armor,[0,-.4,.015]);
   const fore=new THREE.Group();fore.position.set(0,-.46,.015);arm.add(fore);
-  capsule(fore,.082,.32,fabric,[0,-.17,.015]);
-  add(fore,new THREE.BoxGeometry(.18,.14,.18),armor,[0,-.34,.07]);
-  add(fore,new THREE.SphereGeometry(.095,10,8),rubber,[0,-.4,.09]);
-  add(fore,new THREE.BoxGeometry(.17,.12,.18),accent,[0,-.4,.12]);
+  capsule(fore,.09,.34,fabricDark,[0,-.16,.01]);
+  box(fore,armor,[0,-.31,.07],[.19,.16,.19]);
+  box(fore,armorEdge,[0,-.31,.17],[.13,.045,.025]);
+  // Luva e dedos discretos para quebrar a silhueta de bloco.
+  add(fore,new THREE.SphereGeometry(.095,12,10),rubber,[0,-.405,.105],[1,.78,1]);
+  for(let f=0;f<4;f++)capsule(fore,.022,.065,rubber,[(-.06+f*.04),-.465,.17]);
   arms.push({arm,fore});
  }
- // Tronco anatômico, pescoço, ombros e placa balística.
- add(group,new THREE.CylinderGeometry(.105,.12,.16,12),skin,[0,1.91,0]);
- const torso=add(group,new THREE.CapsuleGeometry(.31,.48,5,10),fabric,[0,1.48,0]);
- const vest=add(group,new THREE.BoxGeometry(.69,.64,.39),armor,[0,1.5,.015]);
- add(group,new THREE.BoxGeometry(.48,.5,.055),dark,[0,1.51,.225]);
- add(group,new THREE.BoxGeometry(.5,.055,.045),accent,[0,1.76,.26]);
- // Faixas de ombro, tiras laterais e bolsos modulares.
+ // Torso anatômico e pescoço.
+ capsule(group,.09,.13,skin,[0,1.91,0]);
+ const torso=add(group,new THREE.CapsuleGeometry(.305,.49,7,14),fabric,[0,1.49,0],[1.02,1,.82]);
+ // Costuras de ombro e mangas com reforços.
  for(const side of [-1,1]){
-  add(group,new THREE.BoxGeometry(.17,.55,.12),dark,[side*.25,1.55,-.06],[1,1,1],[0,0,side*-.18]);
-  add(group,new THREE.BoxGeometry(.13,.27,.08),accent,[side*.34,1.47,.08]);
-  add(group,new THREE.BoxGeometry(.19,.2,.13),dark,[side*.22,1.28,.25]);
-  add(group,new THREE.BoxGeometry(.16,.12,.14),accent,[side*.22,1.25,.32]);
-  add(group,new THREE.BoxGeometry(.13,.17,.1),armor,[side*.35,1.68,.02]);
+  capsule(group,.13,.18,fabric,[side*.39,1.72,0],[0,0,side*-.15]);
+  box(group,fabricDark,[side*.43,1.55,.015],[.12,.16,.16],[0,0,side*-.1]);
+  box(group,armor,[side*.43,1.47,.095],[.13,.13,.07]);
+  box(group,accent,[side*.45,1.69,.09],[.11,.045,.025]);
  }
- for(let row=0;row<2;row++)for(let col=-1;col<=1;col++){
-  add(group,new THREE.BoxGeometry(.17,.15,.12),dark,[col*.205,1.34+row*.19,.245]);
-  add(group,new THREE.BoxGeometry(.12,.035,.025),accent,[col*.205,1.4+row*.19,.312]);
- }
- // Cinto, fivela, rádio e mochila com costuras e bolsos.
- add(group,new THREE.BoxGeometry(.63,.12,.39),dark,[0,1.08,0]);
- add(group,new THREE.BoxGeometry(.13,.11,.035),accent,[0,1.08,.21]);
- add(group,new THREE.BoxGeometry(.4,.58,.2),dark,[0,1.49,-.27]);
- add(group,new THREE.BoxGeometry(.34,.2,.08),armor,[0,1.68,-.39]);
- for(const side of [-1,1])add(group,new THREE.BoxGeometry(.15,.24,.12),accent,[side*.28,1.16,-.03]);
- add(group,new THREE.BoxGeometry(.16,.24,.13),dark,[-.42,1.38,-.02]);
- add(group,new THREE.CylinderGeometry(.035,.035,.34,8),armor,[-.48,1.52,.02],[1,1,1],[0,0,Math.PI/2]);
- // Cabeça com mandíbula, orelhas, nariz, olhos e proteção facial.
- const head=add(group,new THREE.SphereGeometry(.185,16,12),skin,[0,2.08,.015],[.92,1.12,.9]);
- add(group,new THREE.SphereGeometry(.12,12,8),skin,[0,1.98,.04],[.9,.55,.8]);
- add(group,new THREE.BoxGeometry(.06,.09,.09),skin,[0,2.06,.18]);
+ // Plate carrier em camadas, placas balísticas, ombreiras e cintas.
+ const vest=add(group,new THREE.BoxGeometry(.69,.66,.4),armor,[0,1.5,.025],[1,1,.92]);
+ box(group,armorEdge,[0,1.82,.025],[.53,.055,.36]);
+ box(group,fabricDark,[0,1.51,.235],[.57,.52,.055]);
+ box(group,armor,[0,1.53,.272],[.49,.43,.045]);
+ box(group,accent,[0,1.77,.302],[.32,.035,.018]);
  for(const side of [-1,1]){
-  add(group,new THREE.SphereGeometry(.045,10,8),skin,[side*.18,2.08,0],[.7,1,1]);
-  add(group,new THREE.BoxGeometry(.055,.035,.025),dark,[side*.075,2.11,.17]);
+  box(group,fabricDark,[side*.29,1.55,-.08],[.12,.55,.13],[0,0,side*-.16]);
+  box(group,armor,[side*.34,1.69,.015],[.17,.2,.19],[0,0,side*-.2]);
+  box(group,armorEdge,[side*.34,1.69,.12],[.12,.11,.025]);
+  // Bolsos modulares MOLLE em duas fileiras.
+  for(let row=0;row<2;row++){
+   box(group,fabricDark,[side*.205,1.34+row*.2,.31],[.17,.16,.1]);
+   box(group,armorEdge,[side*.205,1.4+row*.2,.367],[.12,.025,.012]);
+   box(group,accent,[side*.205,1.29+row*.2,.37],[.055,.025,.012]);
+  }
+  box(group,fabricDark,[side*.36,1.28,.08],[.14,.22,.16]);
+  box(group,armor,[side*.36,1.28,.17],[.13,.12,.025]);
  }
- // Capacete balístico, aro, trilho lateral, NVG e visor fumê.
- add(group,new THREE.SphereGeometry(.205,16,10,0,Math.PI*2,0,Math.PI/2),dark,[0,2.19,0],[1.08,.82,1.05]);
- add(group,new THREE.BoxGeometry(.39,.055,.28),armor,[0,2.14,.015]);
- add(group,new THREE.BoxGeometry(.35,.045,.08),accent,[0,2.27,.11]);
- add(group,new THREE.BoxGeometry(.32,.09,.035),glass,[0,2.105,.17],[1,.8,1]);
- add(group,new THREE.BoxGeometry(.35,.055,.07),dark,[0,2.0,.155]);
+ // Fivelas, cinto, coldre, rádio, mochila e tiras de retenção.
+ box(group,fabricDark,[0,1.08,0],[.68,.13,.4]);
+ box(group,armorEdge,[0,1.08,.215],[.15,.12,.035]);
+ box(group,accent,[0,1.08,.239],[.07,.07,.018]);
+ box(group,fabricDark,[0,1.48,-.255],[.43,.57,.2]);
+ box(group,armor,[0,1.72,-.365],[.35,.2,.06]);
  for(const side of [-1,1]){
-  add(group,new THREE.CylinderGeometry(.065,.065,.075,12),armor,[side*.205,2.1,0],[1,1,1],[0,0,Math.PI/2]);
-  add(group,new THREE.BoxGeometry(.08,.16,.08),dark,[side*.21,1.98,0]);
-  add(group,new THREE.BoxGeometry(.1,.06,.16),accent,[side*.22,2.16,.01]);
+  box(group,fabricDark,[side*.29,1.12,-.02],[.16,.23,.17]);
+  box(group,armor,[side*.43,1.34,-.015],[.16,.3,.19],[0,0,side*-.12]);
+  cylinder(group,armor,[side*.46,1.48,.015],.035,.035,.26,[0,0,Math.PI/2]);
  }
- // Identificação de equipe e equipamento específico por operador.
+ // Cabeça com maxilar, maçãs do rosto, orelhas, nariz, olhos e sobrancelhas.
+ const head=add(group,new THREE.SphereGeometry(.178,24,18),skin,[0,2.075,.012],[.94,1.12,.92]);
+ add(group,new THREE.SphereGeometry(.125,18,12),skinShade,[0,1.99,.07],[.88,.55,.76]);
+ for(const side of [-1,1]){
+  add(group,new THREE.SphereGeometry(.052,12,10),skin,[side*.17,2.075,0],[.72,1.1,.7]);
+  add(group,new THREE.SphereGeometry(.034,10,8),skinShade,[side*.17,2.075,.035],[.65,.9,.6]);
+  add(group,new THREE.SphereGeometry(.027,12,8),glass,[side*.073,2.105,.168],[1,.72,.35]);
+  box(group,skinShade,[side*.073,2.143,.164],[.075,.022,.028],[0,0,side*-.12]);
+  box(group,skinShade,[side*.073,2.065,.17],[.065,.018,.022]);
+ }
+ add(group,new THREE.ConeGeometry(.037,.105,8),skin,[0,2.06,.19],[.72,1,.8],[Math.PI/2,0,0]);
+ box(group,skinShade,[0,2.015,.171],[.07,.018,.025]);
+ // Capacete balístico de perfil baixo, aba, trilhos, headset e suporte frontal.
+ add(group,new THREE.SphereGeometry(.205,20,14,0,Math.PI*2,0,Math.PI/2),fabricDark,[0,2.205,-.005],[1.08,.78,1.05]);
+ box(group,armor,[0,2.145,.045],[.4,.045,.31]);
+ box(group,armorEdge,[0,2.12,.18],[.36,.035,.055]);
+ box(group,accent,[0,2.285,.07],[.11,.025,.06]);
+ for(const side of [-1,1]){
+  cylinder(group,armor,[side*.205,2.1,.005],.065,.065,.07,[0,0,Math.PI/2]);
+  box(group,armorEdge,[side*.22,2.1,.015],[.055,.12,.12]);
+  box(group,glass,[side*.22,2.1,.085],[.025,.07,.075]);
+ }
+ box(group,armor,[0,2.04,.205],[.16,.09,.045]);
+ box(group,glass,[0,2.04,.232],[.1,.035,.012]);
+ // Óculos de proteção levantados no capacete e faixa traseira.
+ box(group,glass,[0,2.31,.115],[.28,.055,.045]);
+ box(group,fabricDark,[0,2.31,.145],[.32,.018,.025]);
+ // Patches de equipe e função.
+ box(group,accent,[0,1.71,.307],[.17,.065,.018]);
+ box(group,fabricDark,[0,1.7,.321],[.09,.025,.01]);
  if(def.gear==='medic'){
-  add(group,new THREE.BoxGeometry(.22,.22,.045),new THREE.MeshStandardMaterial({color:0xe7e9df}),[-.02,1.51,.3]);
-  add(group,new THREE.BoxGeometry(.055,.17,.05),new THREE.MeshStandardMaterial({color:0xb83b35}),[-.02,1.51,.33]);
-  add(group,new THREE.BoxGeometry(.17,.055,.05),new THREE.MeshStandardMaterial({color:0xb83b35}),[-.02,1.51,.33]);
-  add(group,new THREE.BoxGeometry(.27,.34,.2),new THREE.MeshStandardMaterial({color:0xb9c8bd}),[-.45,1.3,-.1]);
+  box(group,new THREE.MeshStandardMaterial({color:0xe5e9df,roughness:.8}),[-.02,1.51,.335],[.2,.2,.025]);
+  box(group,new THREE.MeshStandardMaterial({color:0xb53b35}),[-.02,1.51,.353],[.045,.15,.012]);
+  box(group,new THREE.MeshStandardMaterial({color:0xb53b35}),[-.02,1.51,.354],[.15,.045,.012]);
+  box(group,fabricDark,[-.47,1.29,-.08],[.24,.32,.2]);
  }else if(def.gear==='recon'){
-  add(group,new THREE.CylinderGeometry(.035,.035,.72,8),armor,[.43,1.4,-.15],[1,1,1],[0,0,.12]);
-  add(group,new THREE.BoxGeometry(.2,.12,.15),glass,[.43,1.75,.02]);
+  cylinder(group,armor,[.44,1.4,-.12],.035,.035,.68,[0,0,.1]);
+  box(group,glass,[.44,1.75,.03],[.2,.12,.14]);
  }else if(def.gear==='tech'){
-  add(group,new THREE.BoxGeometry(.25,.28,.18),accent,[.43,1.4,-.08]);
-  add(group,new THREE.CylinderGeometry(.08,.08,.12,12),armor,[.43,1.58,.02]);
+  box(group,accent,[.44,1.4,-.08],[.22,.28,.18]);
+  cylinder(group,armor,[.44,1.58,.02],.075,.075,.12,[Math.PI/2,0,0]);
  }else if(def.gear==='shield'){
-  add(group,new THREE.BoxGeometry(.2,.58,.1),new THREE.MeshStandardMaterial({color:0x263f50,metalness:.4,roughness:.35}),[-.5,1.37,.18]);
-  add(group,new THREE.BoxGeometry(.1,.38,.04),accent,[-.5,1.37,.24]);
+  box(group,new THREE.MeshStandardMaterial({color:0x263f50,metalness:.42,roughness:.38}),[-.51,1.37,.17],[.22,.62,.12]);
+  box(group,accent,[-.51,1.37,.24],[.09,.4,.025]);
  }else if(def.gear==='heavy'){
-  add(group,new THREE.BoxGeometry(.82,.2,.48),dark,[0,1.96,-.04]);
-  add(group,new THREE.BoxGeometry(.35,.24,.24),accent,[.43,1.35,-.1]);
+  box(group,fabricDark,[0,1.96,-.04],[.83,.2,.46]);
+  box(group,armor,[.43,1.35,-.1],[.34,.27,.24]);
  }
- // Arma em pose de pronto, com coronha, corpo, carregador e cano.
- const held=add(group,new THREE.BoxGeometry(.13,.14,.58),dark,[.27,1.24,.28],[1,1,1],[.08,-.12,-.12]);
- add(group,new THREE.BoxGeometry(.11,.22,.17),armor,[.25,1.08,.35],[1,1,1],[.15,0,-.12]);
- add(group,new THREE.CylinderGeometry(.026,.026,.42,10),armor,[.27,1.27,.68],[1,1,1],[Math.PI/2,0,0]);
- add(group,new THREE.BoxGeometry(.12,.22,.1),accent,[.27,1.25,.13]);
- group.rotation.y=Math.PI+index*.16;
+ // Carabina compacta em posição baixa, com mira, carregador, guarda-mão e cano.
+ box(group,fabricDark,[.27,1.27,.3],[.14,.13,.62],[.08,-.12,-.12]);
+ box(group,armor,[.25,1.11,.37],[.12,.22,.17],[.15,0,-.12]);
+ cylinder(group,armor,[.27,1.29,.66],.025,.025,.42,[Math.PI/2,0,0]);
+ box(group,armorEdge,[.27,1.38,.34],[.12,.045,.13]);
+ box(group,glass,[.27,1.43,.34],[.075,.055,.07]);
+ group.rotation.y=Math.PI+index*.13;
  scene.add(group);
  const data={group,def,legs,arms,phase:index*.72,hitboxes:[torso,head,vest],health:100};
  if(trainingTarget)people.push(data);else operatorModels.push(data);

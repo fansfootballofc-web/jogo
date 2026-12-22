@@ -13,7 +13,7 @@ concurrency:
 jobs:
   deploy:
     environment:
-      name: github-pages
+      name: pages-${{ github.run_id }}-${{ github.run_attempt }}
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
@@ -27,8 +27,6 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
-      - name: Wait for Pages artifact indexing
-        run: sleep 10
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
