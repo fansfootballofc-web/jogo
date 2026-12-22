@@ -27,13 +27,14 @@
           <label class="graphics-card">ILUMINAÇÃO<select id="graphics-lighting"><option value="low">Baixa</option><option value="medium">Alta</option><option value="high">Ultra · cinematográfica</option></select></label>
           <label class="graphics-card">CORES E EFEITOS<select id="graphics-effects"><option value="low">Competitivo · leve</option><option value="medium">Equilibrado</option><option value="high">Cinematográfico</option></select></label>
           <label class="graphics-card">ESCALA DE RENDERIZAÇÃO<select id="graphics-renderScale"><option value="0.65">65% · máximo FPS</option><option value="0.8">80% · desempenho</option><option value="0.9">90% · equilibrado</option><option value="1">100% · nativo</option><option value="1.15">115% · alta definição</option><option value="1.25">125% · ultra</option></select></label>
+          <label class="graphics-card">CLIMA DO MAPA<select id="graphics-weather"><option value="dynamic">Dinâmico · vento, chuva e tempestade</option><option value="clear">Céu limpo</option><option value="wind">Ventania</option><option value="rain">Chuva forte</option><option value="storm">Tempestade · raios</option></select></label>
         </div>
         <p id="graphics-info">1280 × 960 · escala 90%</p>
-        <div class="graphics-actions"><button id="graphics-auto" type="button">OTIMIZAR PARA MEU PC</button><button id="graphics-reset" type="button">RESTAURAR PADRÃO</button></div>
-        <small class="graphics-note">Sombras, filtragem de texturas, iluminação, exposição de cores e escala são aplicadas ao motor 3D. Opções ultra podem reduzir o FPS.</small>
+        <div class="graphics-actions"><button id="graphics-ultra" type="button">ULTRA REAL</button><button id="graphics-auto" type="button">OTIMIZAR PARA MEU PC</button><button id="graphics-quake" type="button">PROVOCAR TERREMOTO · T</button><button id="graphics-reset" type="button">RESTAURAR PADRÃO</button></div>
+        <small class="graphics-note">O clima dinâmico alterna vento, chuva e tempestades. Folhas e fios respondem às rajadas. O preset Ultra aumenta a resolução interna, filtragem e qualidade de luz; pode reduzir o FPS no vídeo integrado.</small>
       </section>
       <div class="crosshair"><i></i><i></i></div>
-      <div class="control-hints"><span><b>W A S D</b> MOVER</span><span><b>SHIFT</b> CORRER</span><span><b>CTRL / C</b> AGACHAR</span><span><b>ESPAÇO</b> PULAR</span><span><b>BOTÃO DIREITO</b> MIRAR</span><span><b>BOTÃO ESQUERDO</b> ATIRAR</span><span><b>R</b> RECARREGAR</span><span><b>E</b> PEGAR ARMA</span></div>
+      <div class="control-hints"><span><b>W A S D</b> MOVER</span><span><b>SHIFT</b> CORRER</span><span><b>CTRL / C</b> AGACHAR</span><span><b>ESPAÇO</b> PULAR</span><span><b>BOTÃO DIREITO</b> MIRAR</span><span><b>BOTÃO ESQUERDO</b> ATIRAR</span><span><b>R</b> RECARREGAR</span><span><b>E</b> PEGAR ARMA</span><span><b>T</b> TERREMOTO</span></div>
       <div class="bottom-hud"><div class="stat"><small>VIDA</small><b id="health">100</b></div><div class="stat"><small>EQUIPE</small><b>POLÍCIA</b></div><div class="stat"><small>MUNIÇÃO</small><b id="ammo">30 / 90</b></div></div>
       <div id="start-screen" class="overlay">
         <div class="game-entry"><span class="eyebrow">OPERAÇÃO: LAST BLOCK · ARENA</span><h1>PRONTO PARA A OPERAÇÃO?</h1><p>Entre no treino local. Use WASD para mover, mouse para olhar, botão esquerdo para disparar e ESC para liberar o cursor.</p><button id="start" type="button"><span>ENTRAR NO JOGO</span><b>→</b></button><a href="./index.html">← VOLTAR AO LOBBY</a></div>
