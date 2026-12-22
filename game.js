@@ -50,6 +50,39 @@ scene.add(sun);
 const coolFill = new THREE.DirectionalLight(0x9ebbd0, .42);
 coolFill.position.set(38, 24, -42); scene.add(coolFill);
 
+// Iluminação baseada em imagem procedural (IBL): reflexos suaves em metal, vidro,
+// polímero e pintura, sem baixar arquivos externos nem depender de HDR remoto.
+const envCanvas=document.createElement('canvas');envCanvas.width=1024;envCanvas.height=512;
+const envCtx=envCanvas.getContext('2d');
+const envGradient=envCtx.createLinearGradient(0,0,0,512);
+envGradient.addColorStop(0,'#344d63');envGradient.addColorStop(.42,'#9aabb0');
+envGradient.addColorStop(.68,'#d0c7b1');envGradient.addColorStop(1,'#4c5554');
+envCtx.fillStyle=envGradient;envCtx.fillRect(0,0,1024,512);
+for(let i=0;i<95;i++){
+ const x=Math.random()*1024,y=70+Math.random()*205,rx=18+Math.random()*70,ry=5+Math.random()*19;
+ const cloud=envCtx.createRadialGradient(x,y,1,x,y,rx);
+ cloud.addColorStop(0,'rgba(238,241,232,.22)');cloud.addColorStop(1,'rgba(238,241,232,0)');
+ envCtx.fillStyle=cloud;envCtx.save();envCtx.translate(x,y);envCtx.scale(1,ry/rx);envCtx.beginPath();envCtx.arc(0,0,rx,0,Math.PI*2);envCtx.fill();envCtx.restore();
+}
+const envTexture=new THREE.CanvasTexture(envCanvas);
+envTexture.mapping=THREE.EquirectangularReflectionMapping;
+envTexture.colorSpace=THREE.SRGBColorSpace;
+scene.environment=envTexture;
+
+// Nuvens altas e leves para dar escala e profundidade ao horizonte da cidade.
+const cloudMaterial=new THREE.MeshStandardMaterial({color:0xd6ddda,roughness:1,metalness:0,transparent:true,opacity:.16,depthWrite:false});
+for(let i=0;i<13;i++){
+ const cloud=new THREE.Group();
+ const cx=(Math.random()-.5)*330,cz=(Math.random()-.5)*330,cy=68+Math.random()*32;
+ for(let j=0;j<4;j++){
+  const puff=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),cloudMaterial);
+  puff.position.set((j-1.5)*5,Math.random()*1.8,(Math.random()-.5)*5);
+  puff.scale.set(5+Math.random()*5,1.1+Math.random()*1.1,2.8+Math.random()*2.4);
+  cloud.add(puff);
+ }
+ cloud.position.set(cx,cy,cz);scene.add(cloud);
+}
+
 const graphicsDefaults={resolution:'1280x960',mode:'stretched',shadows:'high',textures:'high',lighting:'high',effects:'medium',renderScale:'0.9'};
 let graphicsSettings={...graphicsDefaults};
 try{graphicsSettings={...graphicsDefaults,...JSON.parse(localStorage.getItem('lastblock_graphics')||'{}')};}catch{}
