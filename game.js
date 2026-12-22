@@ -1242,7 +1242,7 @@ function fireWeapon(){
   const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
   const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2(0,0),camera);ray.far=def.range;
   const hit=ray.intersectObjects(targets.map(t=>t.object),false)[0];
-  if(hit){const target=targets.find(t=>t.object===hit.object);if(target&&target.person.health>0){target.person.health-=def.damage;if(target.person.health<=0){scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);notify('ALVO NEUTRALIZADO · FACA');}else notify('GOLPE DE FACA');return;}}
+  if(hit){const target=targets.find(t=>t.object===hit.object);if(target&&target.person.health>0){target.person.health-=def.damage;if(target.person.health<=0){scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);const pedestrianIndex=pedestrians.indexOf(target.person);if(pedestrianIndex>=0)pedestrians.splice(pedestrianIndex,1);notify('ALVO NEUTRALIZADO · FACA');}else notify('GOLPE DE FACA');return;}}
   notify('GOLPE NO AR');return;
  }
  if(ammo<=0){if(!fireWeapon.emptyNotice){notify('SEM MUNIÇÃO · PRESSIONE R');fireWeapon.emptyNotice=true;}return;}
@@ -1279,7 +1279,7 @@ function fireWeapon(){
   const headshot=hit.object===target.person.hitboxes[1];
   target.person.health-=def.damage*(headshot?2:1);hitAny=true;
   if(target.person.health<=0){
-   scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);
+   scene.remove(target.person.group);people.splice(people.indexOf(target.person),1);const pedestrianIndex=pedestrians.indexOf(target.person);if(pedestrianIndex>=0)pedestrians.splice(pedestrianIndex,1);
    notify((headshot?'TIRO NA CABEÇA · ':'ALVO NEUTRALIZADO · ')+def.name);
   }else if(headshot)notify('TIRO NA CABEÇA');
  }
