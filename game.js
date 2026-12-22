@@ -381,7 +381,7 @@ function tree(x,z,scale=1){
    leafData.push({position:pos,scale:scaleVec,rotation:rot,phase:Math.random()*Math.PI*2});
   }
  });
- branches.instanceMatrix.needsUpdate=true;leaves.instanceMatrix.needsUpdate=true;
+ branches.instanceMatrix.needsUpdate=true;leaves.instanceMatrix.needsUpdate=true;if(leaves.instanceColor)leaves.instanceColor.needsUpdate=true;
  branches.castShadow=true;leaves.castShadow=true;leaves.receiveShadow=false;canopy.add(branches,leaves);
  scene.add(rootTree);
  windTrees.push({canopy,leaves,leafData,phase:Math.random()*Math.PI*2,scale});
@@ -590,14 +590,14 @@ const legacyWorldObjects=scene.children.filter(o=>o!==sky&&!o.isLight);
 // CLIMA DINÂMICO: vento, chuva, poças, relâmpagos e tremores sísmicos.
 const weatherGroup=new THREE.Group();scene.add(weatherGroup);
 const weather={mode:'dynamic',wind:.24,targetWind:.24,rain:.08,targetRain:.08,storm:false,targetStorm:false,nextChange:-1,phaseIndex:0,nextLightning:7,flash:0};
-const rainCount=1050,rainPositions=new Float32Array(rainCount*3),rainVelocity=new Float32Array(rainCount);
+const rainCount=1050,rainPositions=new Float32Array(rainCount*6),rainVelocity=new Float32Array(rainCount);
 for(let i=0;i<rainCount;i++){
- rainPositions[i*3]=(Math.random()-.5)*90;rainPositions[i*3+1]=Math.random()*42;rainPositions[i*3+2]=(Math.random()-.5)*90;
+ const k=i*6;rainPositions[k]=(Math.random()-.5)*90;rainPositions[k+1]=Math.random()*42;rainPositions[k+2]=(Math.random()-.5)*90;rainPositions[k+3]=rainPositions[k]-.06;rainPositions[k+4]=rainPositions[k+1]-.62;rainPositions[k+5]=rainPositions[k+2]-.02;
  rainVelocity[i]=19+Math.random()*12;
 }
 const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
-const rainMaterial=new THREE.PointsMaterial({color:0xb8d5e7,size:.055,transparent:true,opacity:.7,depthWrite:false,sizeAttenuation:true});
-const rainField=new THREE.Points(rainGeometry,rainMaterial);weatherGroup.add(rainField);
+const rainMaterial=new THREE.LineBasicMaterial({color:0xb8d5e7,transparent:true,opacity:.7,depthWrite:false});
+const rainField=new THREE.LineSegments(rainGeometry,rainMaterial);rainField.frustumCulled=false;weatherGroup.add(rainField);
 const puddles=[];
 const puddleMat=new THREE.MeshStandardMaterial({color:0x617b86,roughness:.2,metalness:.22,transparent:true,opacity:.0,depthWrite:false});
 for(let i=0;i<34;i++){
@@ -608,6 +608,7 @@ for(let i=0;i<34;i++){
 const lightningMaterial=new THREE.LineBasicMaterial({color:0xeaf7ff,transparent:true,opacity:.98});
 let lightningBolt=new THREE.Line(new THREE.BufferGeometry(),lightningMaterial);lightningBolt.visible=false;weatherGroup.add(lightningBolt);
 const lightningFlash=new THREE.PointLight(0xddeeff,0,230,1.5);scene.add(lightningFlash);
+const lightningAmbient=new THREE.AmbientLight(0xb9d8ff,0);scene.add(lightningAmbient);
 const weatherSelect=document.querySelector('#graphics-weather');
 const weatherProfiles={
  clear:{wind:.12,rain:0,storm:false},
@@ -653,7 +654,7 @@ function triggerEarthquake(){
 document.querySelector('#graphics-quake')?.addEventListener('click',triggerEarthquake);
 document.addEventListener('keydown',e=>{if(e.code==='KeyT'&&!e.repeat&&locked)triggerEarthquake();});
 function updateNaturalWorld(dt,time){
- if(weather.mode==='dynamic'){
+ if(locked&&weather.mode==='dynamic'){
   if(weather.nextChange<0)weather.nextChange=time+27;
   if(time>=weather.nextChange){
    const phases=['wind','rain','storm','clear'];const phase=phases[weather.phaseIndex%phases.length];weather.phaseIndex++;
@@ -685,19 +686,20 @@ function updateNaturalWorld(dt,time){
   attr.needsUpdate=true;wire.geometry.computeVertexNormals();
  });
  rainField.visible=wet>.025;
- rainMaterial.opacity=.22+wet*.52;rainMaterial.size=.035+wet*.025;
+ rainMaterial.opacity=.22+wet*.58;
  const positionAttribute=rainGeometry.attributes.position;
  for(let i=0;i<rainCount;i++){
-  const k=i*3;rainPositions[k]+=wind*dt*2.2;rainPositions[k+1]-=rainVelocity[i]*dt*wet;rainPositions[k+2]+=wind*dt*.7;
+  const k=i*6;rainPositions[k]+=wind*dt*2.2;rainPositions[k+1]-=rainVelocity[i]*dt*wet;rainPositions[k+2]+=wind*dt*.7;
   if(rainPositions[k+1]<camera.position.y-1||Math.abs(rainPositions[k]-camera.position.x)>52||Math.abs(rainPositions[k+2]-camera.position.z)>52){
    rainPositions[k]=camera.position.x+(Math.random()-.5)*88;rainPositions[k+1]=camera.position.y+12+Math.random()*32;rainPositions[k+2]=camera.position.z+(Math.random()-.5)*88;
   }
+  rainPositions[k+3]=rainPositions[k]-.06-wind*.025;rainPositions[k+4]=rainPositions[k+1]-.62;rainPositions[k+5]=rainPositions[k+2]-.02;
  }
  positionAttribute.needsUpdate=true;
  puddleMat.opacity=wet*.22;puddles.forEach((p,i)=>p.visible=wet>.12&&i%3!==1);
- if(weather.targetStorm&&time>=weather.nextLightning)beginLightning(time);
- if(weather.flash>0){weather.flash=Math.max(0,weather.flash-dt);lightningFlash.intensity=32*(weather.flash/.2);lightningBolt.visible=weather.flash>.025;}
- else{lightningFlash.intensity=0;lightningBolt.visible=false;}
+ if(locked&&weather.targetStorm&&time>=weather.nextLightning)beginLightning(time);
+ if(weather.flash>0){weather.flash=Math.max(0,weather.flash-dt);lightningFlash.intensity=48*(weather.flash/.2);lightningAmbient.intensity=weather.flash>0?weather.flash*5.5:0;lightningBolt.visible=weather.flash>.025;}
+ else{lightningFlash.intensity=0;lightningAmbient.intensity=0;lightningBolt.visible=false;}
  weatherGroup.visible=locked&&weather.rain>.015;
  if(quakeState.remaining>0){
   quakeState.remaining=Math.max(0,quakeState.remaining-dt);
