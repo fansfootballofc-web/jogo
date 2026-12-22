@@ -927,28 +927,40 @@ async function upgradeCharactersWithRiggedModels(){
 }
 upgradeCharactersWithRiggedModels();
 
-// CIVIS 3D EXTERNOS: modelos humanos detalhados com caminhada/corrida rigadas.
+// CIVIS 3D EXTERNOS — Microsoft Rocketbox: rostos detalhados, olhos e 52 blendshapes ARKit.
 async function upgradePedestriansWithExternalModels(){
  try{
   const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
    import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
    import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js')
   ]);
+  const base='https://raw.githubusercontent.com/memoriesrohit/avatar-studio/main/models/';
+  const assets=[
+   {name:'Andre',url:base+'andre_casual.glb'},
+   {name:'Carlos',url:base+'carlos_casual.glb'},
+   {name:'Emma',url:base+'emma_casual.glb'},
+   {name:'Priya',url:base+'priya_casual.glb'}
+  ];
   const loader=new GLTFLoader();
-  const [manResult,womanResult]=await Promise.allSettled([
-   loader.loadAsync('https://grab3d.com/dl/man-in-t-shirt-rigged/man-in-t-shirt-rigged.glb'),
-   loader.loadAsync('https://grab3d.com/dl/woman-in-sweater-rigged/woman-in-sweater-rigged.glb')
-  ]);
-  const man=manResult.status==='fulfilled'?manResult.value:null;
-  const woman=womanResult.status==='fulfilled'?womanResult.value:null;
-  if(!man&&!woman)throw new Error('Modelos civis externos indisponíveis; mantendo os modelos locais.');
+  const results=await Promise.allSettled(assets.map(a=>loader.loadAsync(a.url)));
+  const loaded=results.map((r,i)=>r.status==='fulfilled'?{...assets[i],gltf:r.value}:null).filter(Boolean);
+  if(!loaded.length)throw new Error('Rocketbox indisponível; mantendo os NPCs atuais.');
   pedestrians.forEach((person,i)=>{
-   const gltf=(i%3===1?woman:man)||woman||man;
+   const entry=loaded[i%loaded.length],gltf=entry.gltf;
    const model=cloneSkinned(gltf.scene);
    const bounds=new THREE.Box3().setFromObject(model);
    const height=Math.max(.01,bounds.max.y-bounds.min.y),scale=1.76/height;
    model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
-   model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+   const faceMeshes=[];
+   model.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;
+    if(o.material){
+     const mats=Array.isArray(o.material)?o.material:[o.material];
+     mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});
+    }
+    if(o.morphTargetDictionary&&o.morphTargetDictionary.eyeBlinkLeft!==undefined)faceMeshes.push(o);
+   });
    person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
    const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
    const torsoHit=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),hitMat);
@@ -956,15 +968,21 @@ async function upgradePedestriansWithExternalModels(){
    const headHit=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),hitMat);
    headHit.position.set(0,1.62,0);person.group.add(headHit);
    person.hitboxes=[torsoHit,headHit];
-   if(gltf.animations&&gltf.animations.length){
-    person.mixer=new THREE.AnimationMixer(model);
-    const walk=gltf.animations.find(c=>/walk/i.test(c.name))||gltf.animations[0];
-    person.mixer.clipAction(walk).play();
-   }
+   person.mixer=new THREE.AnimationMixer(model);
+   const walk=gltf.animations.find(c=>/^walk$/i.test(c.name))||gltf.animations.find(c=>/walk/i.test(c.name));
+   if(walk)person.mixer.clipAction(walk).setEffectiveTimeScale(1).play();
+   person.faceMeshes=faceMeshes;
+   person.faceSmile=.025+Math.random()*.045;
+   person.faceNextBlink=1+Math.random()*3;
+   person.faceBlinkStart=-10;
+   person.headBone=model.getObjectByName('mixamorigHead')||null;
+   person.eyeBones=['mixamorigLeftEye','mixamorigRightEye'].map(n=>model.getObjectByName(n)).filter(Boolean);
+   person.eyeRest=person.eyeBones.map(b=>b.quaternion.clone());
    person.group.userData.rigged=true;
+   person.group.userData.characterAsset=entry.name;
   });
-  console.info('LAST BLOCK: pedestres 3D externos carregados.',{male:!!man,female:!!woman,count:pedestrians.length});
- }catch(error){console.warn('LAST BLOCK: civis procedurais mantidos como fallback.',error);}
+  console.info('LAST BLOCK: pedestres Rocketbox carregados.',{models:loaded.map(a=>a.name),count:pedestrians.length,facialMeshes:pedestrians.reduce((n,p)=>n+(p.faceMeshes?.length||0),0)});
+ }catch(error){console.warn('LAST BLOCK: fallback procedural de pedestres ativo.',error);}
 }
 upgradePedestriansWithExternalModels();
 
@@ -1400,6 +1418,31 @@ function fireWeapon(){
 document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;isFiring=true;fireWeapon();});
 document.addEventListener('mouseup',e=>{if(e.button===0)isFiring=false;});
 document.addEventListener('pointerlockchange',()=>{if(!locked){isFiring=false;aiming=false;document.body.classList.remove('is-aiming');}});
+function animateNpcFace(person,dt,time){
+ if(!person.faceMeshes?.length)return;
+ if(time>=person.faceNextBlink){
+  person.faceBlinkStart=time;
+  person.faceNextBlink=time+2.4+Math.random()*3.6;
+ }
+ const blinkAge=time-person.faceBlinkStart;
+ const blink=blinkAge>=0&&blinkAge<.17?Math.sin(Math.PI*blinkAge/.17):0;
+ const glance=Math.sin(time*.37+(person.phase||0))*.035;
+ const glanceY=Math.sin(time*.23+(person.phase||0)*1.7)*.018;
+ person.faceMeshes.forEach(mesh=>{
+  const dict=mesh.morphTargetDictionary,weights=mesh.morphTargetInfluences;
+  const set=(name,value)=>{const idx=dict[name];if(idx!==undefined)weights[idx]=value;};
+  set('eyeBlinkLeft',blink);set('eyeBlinkRight',blink);
+  set('mouthSmileLeft',person.faceSmile);set('mouthSmileRight',person.faceSmile*.92);
+  set('cheekSquintLeft',person.faceSmile*.18);set('cheekSquintRight',person.faceSmile*.18);
+ });
+ if(person.headBone){
+  person.headBone.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(glanceY,glance*.35,0)));
+ }
+ person.eyeBones?.forEach((bone,i)=>{
+  const rest=person.eyeRest?.[i];if(!rest)return;
+  bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(glanceY*.35,glance*(i===0?1:.92),0)));
+ });
+}
 const clock=new THREE.Clock();
 const baseFov=78;
 function collides(pos){return Math.abs(pos.x)>activeMapSize/2-2||Math.abs(pos.z)>activeMapSize/2-2||buildings.some(b=>Math.abs(pos.x-b.x)<b.w/2+1.1&&Math.abs(pos.z-b.z)<b.d/2+1.1)}
@@ -1407,6 +1450,7 @@ function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&isFiring&&weaponTypes[currentWeapon].mode==='auto')fireWeapon();
   people.concat(operatorModels).forEach(p=>{if(p.mixer)p.mixer.update(dt);});
+  pedestrians.forEach(p=>animateNpcFace(p,dt,clock.elapsedTime));
  const animateHuman=(p)=>{
   const t=clock.elapsedTime*1.65+p.phase;
   p.legs.forEach((leg,i)=>{const stride=Math.sin(t+i*Math.PI);leg.hip.rotation.x=stride*.025;leg.shin.rotation.x=Math.max(0,-stride)*.035;});
