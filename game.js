@@ -468,6 +468,57 @@ const targetDefs=[
 ];
 [[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]].forEach((p,i)=>createDetailedHuman(targetDefs[i%2],p[0],p[1],i,true));
 operatorRoster.forEach((def,i)=>{const p=[[-4,-7],[4,-7],[-7,7],[7,7],[-12,-1],[12,1]][i];createDetailedHuman(def,p[0],p[1],i,false);});
+async function upgradeCharactersWithRiggedModels(){
+ try{
+  const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
+   import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'),
+   import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js')
+  ]);
+  const loader=new GLTFLoader();
+  const [maleResult,femaleResult]=await Promise.allSettled([
+   loader.loadAsync('https://models.codelove.in/models/military-male-01.glb'),
+   loader.loadAsync('https://models.codelove.in/models/military-female-02.glb')
+  ]);
+  const male=maleResult.status==='fulfilled'?maleResult.value:null;
+  const female=femaleResult.status==='fulfilled'?femaleResult.value:null;
+  if(!male&&!female)throw new Error('Modelos rigados indisponíveis; usando fallback.');
+  const applyModel=(person,gltf)=>{
+   if(!gltf)return;
+   const model=cloneSkinned(gltf.scene);
+   const bounds=new THREE.Box3().setFromObject(model);
+   const height=Math.max(.01,bounds.max.y-bounds.min.y),scale=2.08/height;
+   model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+   model.traverse(o=>{
+    if(!o.isMesh)return;
+    o.castShadow=true;o.receiveShadow=true;
+    const tint=m=>{
+     if(!m||!m.clone)return m;
+     const material=m.clone(),name=(material.name||'').toLowerCase();
+     if(/cloth|uniform|shirt|pants|fabric|vest|jacket/.test(name)&&material.color)material.color.lerp(new THREE.Color(person.def.primary),.2);
+     return material;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(tint):tint(o.material);
+   });
+   person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
+   const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
+   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.52,4,8),hitMat);torso.position.set(0,1.16,0);person.group.add(torso);
+   const head=new THREE.Mesh(new THREE.SphereGeometry(.145,10,8),hitMat);head.position.set(0,1.83,0);person.group.add(head);
+   const vest=new THREE.Mesh(new THREE.BoxGeometry(.56,.43,.3),hitMat);vest.position.set(0,1.34,.025);person.group.add(vest);
+   person.hitboxes=[torso,head,vest];
+   if(gltf.animations&&gltf.animations.length){
+    person.mixer=new THREE.AnimationMixer(model);
+    const idle=gltf.animations.find(c=>/idle|stand|breath/i.test(c.name))||gltf.animations[0];
+    person.mixer.clipAction(idle).play();
+   }
+   person.group.userData.rigged=true;
+  };
+  people.forEach((p,i)=>applyModel(p,(i%3===1?female:male)||female||male));
+  operatorModels.forEach(p=>applyModel(p,(p.def.name==='MAYA'?female:male)||male||female));
+  console.info('LAST BLOCK: personagens rigados carregados.',{male:!!male,female:!!female});
+ }catch(error){console.warn('LAST BLOCK: fallback procedural ativo.',error);}
+}
+upgradeCharactersWithRiggedModels();
+
 // Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
 let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0,flashTime=0;
@@ -799,6 +850,7 @@ function collides(pos){return Math.abs(pos.x)>activeMapSize/2-2||Math.abs(pos.z)
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&isFiring&&weaponTypes[currentWeapon].mode==='auto')fireWeapon();
+  people.concat(operatorModels).forEach(p=>{if(p.mixer)p.mixer.update(dt);});
  const animateHuman=(p)=>{
   const t=clock.elapsedTime*1.65+p.phase;
   p.legs.forEach((leg,i)=>{const stride=Math.sin(t+i*Math.PI);leg.hip.rotation.x=stride*.025;leg.shin.rotation.x=Math.max(0,-stride)*.035;});
