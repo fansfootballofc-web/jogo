@@ -822,7 +822,7 @@ document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyR')reloadWeapon();
  if(e.code==='KeyC'&&locked)crouchToggle=!crouchToggle;
  if(e.code==='Space'&&locked&&grounded){e.preventDefault();verticalVelocity=6.4;grounded=false;}
-$1
+});
 document.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));lookSwayX=THREE.MathUtils.clamp(lookSwayX+e.movementX*.0008,-.07,.07);lookSwayY=THREE.MathUtils.clamp(lookSwayY+e.movementY*.00065,-.055,.055);});
 document.addEventListener('contextmenu',e=>{if(locked)e.preventDefault();});
