@@ -390,7 +390,7 @@ function nearestPickup(){
 }
 function pickupWeapon(){
  const p=nearestPickup();if(!p){notify('NENHUMA ARMA AO ALCANCE');return;}
- const old=currentWeapon;currentWeapon=p.type;ammo=weaponTypes[currentWeapon].mag;reserveAmmo=weaponTypes[currentWeapon].reserve;
+ const old=currentWeapon;currentWeapon=p.type;ammo=weaponTypes[currentWeapon].mag;reserveAmmo=weaponTypes[currentWeapon].reserve;swapAnim=1;weaponKick=0;weaponSideKick=0;
  scene.remove(p.group);worldPickups.splice(worldPickups.indexOf(p),1);
  buildWeaponModel(gun,currentWeapon,inventoryWeaponSkinColor());updateAmmoHud();
  // A arma anterior fica no chão para permitir troca física.
@@ -464,8 +464,7 @@ function fireWeapon(){
    notify((headshot?'TIRO NA CABEÇA · ':'ALVO NEUTRALIZADO · ')+def.name);
   }else if(headshot)notify('TIRO NA CABEÇA');
  }
- gun.position.z=-.48;gun.rotation.x=-Math.min(.12,def.damage/900);
- setTimeout(()=>{gun.position.z=-.58;gun.rotation.x=0;},75);
+
  if(!hitAny)notify('DISPARO · '+def.name);
 }
 document.addEventListener('mousedown',e=>{if(!locked||e.button!==0)return;isFiring=true;fireWeapon();});
