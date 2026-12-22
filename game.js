@@ -50,57 +50,76 @@ scene.add(sun);
 const coolFill = new THREE.DirectionalLight(0x9ebbd0, .42);
 coolFill.position.set(38, 24, -42); scene.add(coolFill);
 
-const graphicsDefaults={resolution:'1280x960',mode:'stretched',quality:'medium'};
+const graphicsDefaults={resolution:'1280x960',mode:'stretched',shadows:'high',textures:'high',lighting:'high',effects:'medium',renderScale:'0.9'};
 let graphicsSettings={...graphicsDefaults};
 try{graphicsSettings={...graphicsDefaults,...JSON.parse(localStorage.getItem('lastblock_graphics')||'{}')};}catch{}
-const graphicsResolution=document.querySelector('#graphics-resolution');
-const graphicsMode=document.querySelector('#graphics-mode');
-const graphicsQuality=document.querySelector('#graphics-quality');
+const graphicsIds=['resolution','mode','shadows','textures','lighting','effects','renderScale'];
+const graphicsControls=Object.fromEntries(graphicsIds.map(id=>[id,document.querySelector('#graphics-'+id)]));
 const graphicsInfo=document.querySelector('#graphics-info');
 const graphicsPanel=document.querySelector('#graphics-panel');
 function applyGraphicsSettings(save=true){
  const parts=String(graphicsSettings.resolution||'1280x960').split('x').map(Number);
- const width=parts[0]||1280,height=parts[1]||960;
- const ratio=width/height;
- renderer.setPixelRatio(1);
+ const width=parts[0]||1280,height=parts[1]||960,mode=graphicsSettings.mode||'stretched';
+ const scale=THREE.MathUtils.clamp(Number(graphicsSettings.renderScale)||1,.65,1.25);
+ renderer.setPixelRatio(Math.min((window.devicePixelRatio||1)*scale,1.75));
  renderer.setSize(width,height,false);
  const canvas=renderer.domElement;
  canvas.style.position='fixed';canvas.style.zIndex='0';canvas.style.display='block';
- const mode=graphicsSettings.mode||'stretched';
- if(mode==='stretched'){
-  canvas.style.width='100vw';canvas.style.height='100vh';canvas.style.left='0';canvas.style.top='0';
- }else{
-  const fitRatio=mode==='bars'?4/3:16/9;
-  let cssWidth=innerWidth,cssHeight=cssWidth/fitRatio;
+ if(mode==='stretched'){canvas.style.width='100vw';canvas.style.height='100vh';canvas.style.left='0';canvas.style.top='0';}
+ else{
+  const fitRatio=mode==='bars'?4/3:16/9;let cssWidth=innerWidth,cssHeight=cssWidth/fitRatio;
   if(cssHeight>innerHeight){cssHeight=innerHeight;cssWidth=cssHeight*fitRatio;}
   canvas.style.width=cssWidth+'px';canvas.style.height=cssHeight+'px';
   canvas.style.left=((innerWidth-cssWidth)/2)+'px';canvas.style.top=((innerHeight-cssHeight)/2)+'px';
  }
- camera.aspect=ratio;camera.updateProjectionMatrix();
- const quality=graphicsSettings.quality||'medium';
- renderer.shadowMap.enabled=quality!=='low';
- sun.castShadow=quality!=='low';
- if(quality==='low'){sun.shadow.map?.dispose();sun.shadow.map=null;}
- else{
-  const shadowSize=quality==='high'?2048:1024;
-  sun.shadow.mapSize.set(shadowSize,shadowSize);
-  sun.shadow.needsUpdate=true;
-  renderer.shadowMap.needsUpdate=true;
+ camera.aspect=width/height;camera.updateProjectionMatrix();
+ const shadow=graphicsSettings.shadows||'high';
+ renderer.shadowMap.enabled=shadow!=='off';sun.castShadow=shadow!=='off';
+ if(shadow!=='off'){
+  const size=shadow==='low'?512:shadow==='medium'?1024:2048;
+  if(sun.shadow.mapSize.width!==size){sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(size,size);}
+  sun.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;
  }
- if(graphicsResolution)graphicsResolution.value=graphicsSettings.resolution;
- if(graphicsMode)graphicsMode.value=mode;
- if(graphicsQuality)graphicsQuality.value=quality;
- const pixels=width*height;
- if(graphicsInfo)graphicsInfo.textContent=width+' × '+height+' · '+(pixels/1000000).toFixed(2).replace('.',',')+' milhão de pixels'+(mode==='stretched'?' · ESTICADO':mode==='bars'?' · BARRAS PRETAS':' · WIDESCREEN');
+ const textureLevel=graphicsSettings.textures||'high';
+ const anisotropy=textureLevel==='low'?1:textureLevel==='medium'?4:Math.min(12,renderer.capabilities.getMaxAnisotropy());
+ scene.traverse(obj=>{
+  if(!obj.isMesh||!obj.material)return;
+  const materials=Array.isArray(obj.material)?obj.material:[obj.material];
+  materials.forEach(material=>{
+   ['map','normalMap','bumpMap','roughnessMap','metalnessMap','aoMap'].forEach(key=>{
+    const texture=material[key];if(texture&&texture.isTexture)texture.anisotropy=anisotropy;
+   });
+   if(material.bumpMap)material.bumpScale=textureLevel==='low'?.025:textureLevel==='medium'?.05:.075;
+  });
+ });
+ const light=graphicsSettings.lighting||'high';
+ const lightFactor=light==='low'?.78:light==='medium'?1:1.18;
+ sun.intensity=2.9*lightFactor;coolFill.intensity=.42*lightFactor;
+ scene.children.filter(o=>o.isHemisphereLight).forEach(o=>o.intensity=1.15*lightFactor);
+ scene.children.filter(o=>o.isAmbientLight).forEach(o=>o.intensity=.28*lightFactor);
+ const effects=graphicsSettings.effects||'medium';
+ renderer.toneMapping=effects==='low'?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=effects==='low'?1:effects==='high'?1.16:1.1;
+ if(scene.fog&&scene.fog.isFogExp2)scene.fog.density=effects==='low'?.00135:effects==='high'?.0019:.00165;
+ graphicsIds.forEach(id=>{if(graphicsControls[id])graphicsControls[id].value=String(graphicsSettings[id]);});
+ const pixels=Math.round(width*height*scale*scale);
+ if(graphicsInfo)graphicsInfo.textContent=width+' × '+height+' · escala '+Math.round(scale*100)+'% · '+(pixels/1000000).toFixed(2).replace('.',',')+' MP renderizados';
  if(save){try{localStorage.setItem('lastblock_graphics',JSON.stringify(graphicsSettings));}catch{}}
 }
 const graphicsOpen=document.querySelector('#graphics-open');
 graphicsOpen?.addEventListener('click',()=>{graphicsPanel.hidden=false;});
 document.querySelector('#graphics-close')?.addEventListener('click',()=>{graphicsPanel.hidden=true;});
-graphicsResolution?.addEventListener('change',e=>{graphicsSettings.resolution=e.target.value;if(e.target.value==='1920x1080'&&graphicsSettings.mode!=='widescreen')graphicsSettings.mode='widescreen';else if(e.target.value!=='1920x1080'&&graphicsSettings.mode==='widescreen')graphicsSettings.mode='stretched';applyGraphicsSettings();});
-graphicsMode?.addEventListener('change',e=>{graphicsSettings.mode=e.target.value;if(e.target.value==='widescreen')graphicsSettings.resolution='1920x1080';else if(graphicsSettings.resolution==='1920x1080')graphicsSettings.resolution='1280x960';applyGraphicsSettings();});
-graphicsQuality?.addEventListener('change',e=>{graphicsSettings.quality=e.target.value;applyGraphicsSettings();});
+graphicsIds.forEach(id=>graphicsControls[id]?.addEventListener('change',e=>{
+ graphicsSettings[id]=e.target.value;
+ if(id==='resolution'&&e.target.value==='1920x1080'&&graphicsSettings.mode!=='widescreen')graphicsSettings.mode='widescreen';
+ if(id==='mode'&&e.target.value==='widescreen')graphicsSettings.resolution='1920x1080';
+ applyGraphicsSettings();
+}));
 document.querySelector('#graphics-reset')?.addEventListener('click',()=>{graphicsSettings={...graphicsDefaults};applyGraphicsSettings();});
+document.querySelector('#graphics-auto')?.addEventListener('click',()=>{
+ graphicsSettings={...graphicsDefaults,shadows:'medium',textures:'medium',lighting:'medium',effects:'medium',renderScale:'0.8'};
+ applyGraphicsSettings();
+});
 applyGraphicsSettings(false);
 
 
