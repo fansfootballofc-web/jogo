@@ -342,18 +342,19 @@ function parkedCar(x,z,color,rot=0){
 parkedCar(-7,-24,0x344c5d,Math.PI/2);parkedCar(7,24,0x77736a,Math.PI/2);
 parkedCar(-36,11,0x6d3029);parkedCar(36,-10,0x273b32);
 // Árvores urbanas com troncos e copas em camadas.
-// Árvores com tronco, galhos e folhagem em camadas. Os ramos são animados pelo vento.
+// Árvores com galhos e folhagem instanciada: aparência rica com poucas draw calls.
 const windTrees=[];
 const barkMat=new THREE.MeshStandardMaterial({color:0x59412f,roughness:1});
 const branchMat=new THREE.MeshStandardMaterial({color:0x4b382b,roughness:1});
-const leafMats=[0x36573a,0x496d43,0x5b7949,0x789052,0x2f4e35].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+const leafMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+const leafPalette=[0x36573a,0x496d43,0x5b7949,0x789052,0x2f4e35];
 const branchGeometry=new THREE.CylinderGeometry(.045,.095,1,7);
 const leafGeometry=new THREE.SphereGeometry(1,10,8);
+const windDummy=new THREE.Object3D();
 function tree(x,z,scale=1){
  const rootTree=new THREE.Group();rootTree.position.set(x,0,z);rootTree.scale.setScalar(scale);
  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.25,2.9,10),barkMat);
  trunk.position.y=1.42;trunk.castShadow=true;rootTree.add(trunk);
- // Raízes largas na base deixam a silhueta menos artificial.
  for(let i=0;i<4;i++){
   const a=i*Math.PI*.5,root=new THREE.Mesh(new THREE.CylinderGeometry(.025,.11,1,6),barkMat);
   root.position.set(Math.cos(a)*.25,.18,Math.sin(a)*.25);
@@ -361,25 +362,30 @@ function tree(x,z,scale=1){
  }
  const canopy=new THREE.Group();canopy.position.y=2.58;rootTree.add(canopy);
  const branchEnds=[[-.95,.82,.05],[.88,.92,.12],[-.34,1.22,.72],[.36,1.08,-.78],[0,1.48,.05],[-.92,.48,-.55],[.92,.55,.58]];
- const leafPivots=[];
+ const branches=new THREE.InstancedMesh(branchGeometry,branchMat,branchEnds.length);
+ const leaves=new THREE.InstancedMesh(leafGeometry,leafMat,branchEnds.length*5);
+ const leafData=[];
  branchEnds.forEach((end,i)=>{
-  const start=new THREE.Vector3(0,-.25+(i%3)*.08,0),finish=new THREE.Vector3(end[0],end[1],end[2]);
-  const direction=finish.clone().sub(start),stem=new THREE.Mesh(branchGeometry,branchMat);
-  stem.position.copy(start).add(finish).multiplyScalar(.5);stem.scale.y=direction.length();
-  stem.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());canopy.add(stem);
-  const pivot=new THREE.Group();pivot.position.copy(finish);canopy.add(pivot);leafPivots.push(pivot);
-  for(let k=0;k<4;k++){
-   const leaf=new THREE.Mesh(leafGeometry,leafMats[(i+k)%leafMats.length]);
-   leaf.position.set((Math.random()-.5)*.52,(Math.random()-.5)*.42,(Math.random()-.5)*.52);
-   leaf.scale.set(.42+Math.random()*.2,.28+Math.random()*.17,.38+Math.random()*.22);
-   leaf.rotation.set(Math.random()*.5,Math.random()*Math.PI,Math.random()*.5);
-   leaf.castShadow=(i%2===0&&k===0);leaf.receiveShadow=false;pivot.add(leaf);
+  const startPoint=new THREE.Vector3(0,-.25+(i%3)*.08,0),finish=new THREE.Vector3(end[0],end[1],end[2]);
+  const direction=finish.clone().sub(startPoint);
+  windDummy.position.copy(startPoint).add(finish).multiplyScalar(.5);
+  windDummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.clone().normalize());
+  windDummy.scale.set(1,direction.length(),1);windDummy.updateMatrix();branches.setMatrixAt(i,windDummy.matrix);
+  for(let k=0;k<5;k++){
+   const index=i*5+k;
+   const pos=new THREE.Vector3(end[0]+(Math.random()-.5)*.72,end[1]+(Math.random()-.5)*.56,end[2]+(Math.random()-.5)*.72);
+   const scaleVec=new THREE.Vector3(.33+Math.random()*.18,.27+Math.random()*.16,.32+Math.random()*.2);
+   const rot=new THREE.Euler(Math.random()*.55,Math.random()*Math.PI,Math.random()*.55);
+   windDummy.position.copy(pos);windDummy.rotation.copy(rot);windDummy.scale.copy(scaleVec);windDummy.updateMatrix();
+   leaves.setMatrixAt(index,windDummy.matrix);leaves.setColorAt(index,new THREE.Color(leafPalette[(i+k)%leafPalette.length]));
+   leafData.push({position:pos,scale:scaleVec,rotation:rot,phase:Math.random()*Math.PI*2});
   }
  });
+ branches.instanceMatrix.needsUpdate=true;leaves.instanceMatrix.needsUpdate=true;
+ branches.castShadow=true;leaves.castShadow=true;leaves.receiveShadow=false;canopy.add(branches,leaves);
  scene.add(rootTree);
- windTrees.push({canopy,leafPivots,phase:Math.random()*Math.PI*2,scale});
-}
-for(const p of [[-15,-42],[15,-42],[-15,42],[15,42],[-42,-8],[42,8],[-70,0],[70,0],[-120,-70],[120,-70],[-120,70],[120,70],[-165,0],[165,0]])tree(p[0],p[1],.9);
+ windTrees.push({canopy,leaves,leafData,phase:Math.random()*Math.PI*2,scale});
+}for(const p of [[-15,-42],[15,-42],[-15,42],[15,42],[-42,-8],[42,8],[-70,0],[70,0],[-120,-70],[120,-70],[-120,70],[120,70],[-165,0],[165,0]])tree(p[0],p[1],.9);
 function streetLight(x,z){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,6,8),mat(0x343a3c));pole.position.set(x,3,z);pole.castShadow=true;scene.add(pole);
  const arm=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.12),mat(0x343a3c));arm.position.set(x+.65,5.8,z);scene.add(arm);
@@ -662,7 +668,12 @@ function updateNaturalWorld(dt,time){
  windTrees.forEach((tree,i)=>{
   const gust=Math.sin(time*1.45+tree.phase)*wind;
   tree.canopy.rotation.z=gust*.075;tree.canopy.rotation.x=Math.cos(time*1.08+tree.phase)*wind*.045;
-  tree.leafPivots.forEach((leaf,j)=>{leaf.rotation.z=Math.sin(time*2.4+tree.phase+j*1.7)*wind*.12;leaf.rotation.x=Math.cos(time*1.9+tree.phase+j)*wind*.08;});
+  tree.leafData.forEach((leaf,j)=>{
+   windDummy.position.copy(leaf.position);windDummy.scale.copy(leaf.scale);
+   windDummy.rotation.set(leaf.rotation.x+Math.cos(time*2.1+leaf.phase)*wind*.07,leaf.rotation.y+Math.sin(time*1.7+leaf.phase)*wind*.04,leaf.rotation.z+Math.sin(time*2.5+leaf.phase)*wind*.11);
+   windDummy.updateMatrix();tree.leaves.setMatrixAt(j,windDummy.matrix);
+  });
+  tree.leaves.instanceMatrix.needsUpdate=true;
  });
  windWires.forEach(wire=>{
   const attr=wire.geometry.attributes.position,base=wire.base,dir=wire.end.clone().sub(wire.start),lenSq=dir.lengthSq();
