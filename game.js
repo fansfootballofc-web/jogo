@@ -106,7 +106,7 @@ for(const z of [-10.5,10.5]) for(let k=-8;k<=8;k++){
  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.72,.025,1.1),mat(0xd7d8d1));stripe.position.set(k*1.05,.045,z);scene.add(stripe);
 }
 for(let z=-80;z<=80;z+=24){
- const manhole=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.045,20),mat(0x414747));manhole.rotation.x=Math.PI/2;manhole.position.set(6,.055,z+5);scene.add(manhole);
+ const manhole=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.045,20),mat(0x414747));manhole.position.set(6,.055,z+5);scene.add(manhole);
  const inner=new THREE.Mesh(new THREE.CircleGeometry(.48,20),mat(0x292f31));inner.rotation.x=-Math.PI/2;inner.position.set(6,.081,z+5);scene.add(inner);
 }
 // Carros estacionados com carroceria, vidros, rodas, faróis e lanternas.
