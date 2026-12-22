@@ -328,6 +328,7 @@ function createOperator(def,x,z,index){
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
 let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0,flashTime=0;
 const gunHome=new THREE.Vector3(.32,-.28,-.58);
+const shellCasings=[];
 const weaponTypes={
  pistol:{name:'PISTOLA',mag:15,reserve:60,damage:34,rate:280,reloadMs:1150,spread:.008,pellets:1,range:75,move:1,mode:'semi',kind:'pistol'},
  rifle:{name:'FUZIL DE ASSALTO',mag:30,reserve:90,damage:28,rate:105,reloadMs:1750,spread:.014,pellets:1,range:115,move:.94,mode:'auto',kind:'rifle'},
@@ -357,6 +358,12 @@ function buildWeaponModel(group,type,color=0x30383c){
   part(new THREE.BoxGeometry(type==='sniper'?.28:.22,.12,.18),metal,0,.15,-.05);
   if(type==='sniper')part(new THREE.CylinderGeometry(.065,.065,.28,10),accent,0,.14,-.04).rotation.x=Math.PI/2;
  }
+ if(type!=='pistol'){
+  part(new THREE.BoxGeometry(.105,.045,type==='sniper'?.9:.68),metal,0,.125,-.12);
+  part(new THREE.BoxGeometry(.13,.055,.12),accent,0,.17,-.43);part(new THREE.BoxGeometry(.13,.055,.12),accent,0,.17,.18);
+  part(new THREE.BoxGeometry(.14,.27,.2),dark,0,-.19,.08);part(new THREE.BoxGeometry(.17,.14,.25),dark,0,-.035,.48);part(new THREE.BoxGeometry(.23,.1,.3),accent,0,.015,-.37);
+  if(type==='sniper'){part(new THREE.CylinderGeometry(.07,.07,.36,12),dark,0,.25,-.13).rotation.x=Math.PI/2;part(new THREE.CylinderGeometry(.09,.09,.06,12),accent,0,.25,-.31).rotation.x=Math.PI/2;part(new THREE.CylinderGeometry(.09,.09,.06,12),accent,0,.25,.05).rotation.x=Math.PI/2;}
+ }else{part(new THREE.BoxGeometry(.045,.045,.2),metal,0,.12,-.12);part(new THREE.BoxGeometry(.12,.045,.08),accent,0,.13,-.19);part(new THREE.BoxGeometry(.12,.045,.08),accent,0,.13,.13);}
  const flash=new THREE.Group();flash.position.set(0,.025,type==='sniper'?-.99:type==='shotgun'?-.88:type==='pistol'?-.48:-.82);flash.visible=false;
  const glow=new THREE.Mesh(new THREE.SphereGeometry(.105,8,8),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.95}));glow.scale.set(.8,.8,1.8);flash.add(glow);
  const flare=new THREE.Mesh(new THREE.ConeGeometry(.12,.48,8),new THREE.MeshBasicMaterial({color:0xff9d3d,transparent:true,opacity:.72}));flare.rotation.x=-Math.PI/2;flare.position.z=-.22;flash.add(flare);
@@ -446,6 +453,12 @@ function fireWeapon(){
  weaponKick=Math.min(.24,weaponKick+(currentWeapon==='sniper'?.19:currentWeapon==='shotgun'?.15:.075));
  weaponSideKick+=(Math.random()-.5)*.035;flashTime=.055;
  if(gun.userData.flash){gun.userData.flash.visible=true;gun.userData.flashLight.intensity=3.8;}
+ if(currentWeapon!=='sniper'){
+  const casing=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.11,8),new THREE.MeshStandardMaterial({color:0xb58a42,metalness:.78,roughness:.28}));
+  const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+  casing.position.copy(camera.position).add(right.clone().multiplyScalar(.43)).add(up.clone().multiplyScalar(-.18));casing.quaternion.copy(camera.quaternion);scene.add(casing);
+  shellCasings.push({mesh:casing,velocity:right.multiplyScalar(1.25+Math.random()).add(up.multiplyScalar(.9+Math.random()*.5)),life:1.15});
+ }
  const targets=people.flatMap(p=>p.hitboxes.map(object=>({object,person:p})));
  const directions=[];
  for(let i=0;i<def.pellets;i++){
@@ -500,6 +513,7 @@ function animate(){
  gun.rotation.set(-weaponKick*.8-reloadAnim*.22,weaponSideKick*.7,weaponSideKick*1.8+reloadAnim*.18);
  arms.position.y=-reloadAnim*.12+Math.sin(moveBob)*.008;
  flashTime=Math.max(0,flashTime-dt);if(flashTime===0&&gun.userData.flash){gun.userData.flash.visible=false;gun.userData.flashLight.intensity=0;}
+ for(let i=shellCasings.length-1;i>=0;i--){const shell=shellCasings[i];shell.life-=dt;shell.velocity.y-=5.8*dt;shell.mesh.position.addScaledVector(shell.velocity,dt);shell.velocity.multiplyScalar(Math.max(0,1-dt*1.5));shell.mesh.rotation.x+=dt*13;shell.mesh.rotation.z+=dt*9;if(shell.life<=0){scene.remove(shell.mesh);shell.mesh.geometry.dispose();shell.mesh.material.dispose();shellCasings.splice(i,1);}}
  const nearby=locked?nearestPickup():null;pickupHint.style.display=nearby?'block':'none';if(nearby)pickupHint.textContent='[ E ] PEGAR '+weaponTypes[nearby.type].name;
  worldPickups.forEach((p,i)=>{p.group.position.y=.34+Math.sin(clock.elapsedTime*2+i)*.08;p.group.rotation.y=Math.sin(clock.elapsedTime*.7+i)*.12;});
  drawMinimap();renderer.render(scene,camera);
