@@ -826,6 +826,57 @@ function createTrafficCar(index,axis,lane,position,speed){
 [[-3,-145,5.2],[3,75,-4.2],[-83,-100,4.7],[83,120,-4.8]].forEach((v,i)=>createTrafficCar(i,'z',v[0],v[1],v[2]));
 [[-3,-120,4.6],[3,100,-5.1],[-83,65,4.3],[83,-140,-4.5]].forEach((v,i)=>createTrafficCar(v[1]<0?4:5,'x',v[0],v[1],v[2]));
 
+
+// BIBLIOTECA EXTERNA DE MODELOS 3D CC0 — carregamento assíncrono com fallback procedural.
+async function loadLastBlockAssetLibrary(){
+ const sources=[
+  {kind:'car',name:'City Car',url:'https://cdn.mint.gg/owned-artifacts/b9c7870f933d36b2e8fd5c0351ac04a6ca030cb9376ba1b951a820cf7bc699ac',length:4.05},
+  {kind:'car',name:'Crossover SUV',url:'https://cdn.mint.gg/owned-artifacts/13edfba4bdec30ccd528e8439ee9b498bd24375382d8167ec8779f28771359f8',length:4.15},
+  {kind:'car',name:'Green Crossover',url:'https://cdn.mint.gg/owned-artifacts/c27462ff81dab839bd081929a7254d01d67a88edfe565ad800e6b299a7328d9d',length:4.2},
+  {kind:'car',name:'Electric Hatchback',url:'https://cdn.mint.gg/owned-artifacts/7ae6770e24d862e6a37159c4ad4b15465576bf93240b7e6a865b146fa28751e0',length:4.0},
+  {kind:'car',name:'Electric SUV',url:'https://cdn.mint.gg/owned-artifacts/f91a40d94662f6530e63a008253499d4e96a3c87c4b593f506ced419672fa6d8',length:4.2},
+  {kind:'truck',name:'Garbage Truck',url:'https://cdn.mint.gg/owned-artifacts/f17921cbf2913f5670e6c7aa612eec6574b6da26b73f2135da3916e35dadc970',length:5.0},
+  {kind:'cone',name:'Traffic Cone',url:'https://tevy.dev/models/traffic-cone/v1/lod0.glb'}
+ ];
+ try{
+  const {GLTFLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+  const loader=new GLTFLoader();
+  const results=await Promise.allSettled(sources.map(a=>loader.loadAsync(a.url)));
+  const loaded=[];
+  results.forEach((result,i)=>{
+   if(result.status==='fulfilled')loaded.push({...sources[i],scene:result.value.scene});
+   else console.warn('LAST BLOCK asset indisponível:',sources[i].name,result.reason);
+  });
+  const vehicles=loaded.filter(a=>a.kind==='car'||a.kind==='truck');
+  if(vehicles.length){
+   traffic.forEach((car,i)=>{
+    const asset=vehicles[i%vehicles.length],model=asset.scene.clone(true);
+    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+    const longest=Math.max(size.x,size.z)||1,scale=asset.length/longest;
+    model.scale.setScalar(scale);
+    const scaledBounds=new THREE.Box3().setFromObject(model),center=scaledBounds.getCenter(new THREE.Vector3());
+    model.position.set(-center.x,-scaledBounds.min.y,-center.z);
+    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});}}});
+    car.group.clear();car.group.add(model);car.wheels=[];car.assetName=asset.name;
+   });
+  }
+  const coneAsset=loaded.find(a=>a.kind==='cone');
+  if(coneAsset){
+   const positions=[[-11.8,-18],[-10.8,-18],[-9.8,-18],[11.8,18],[10.8,18],[9.8,18],[-18,-11.8],[-18,-10.8],[18,11.8],[18,10.8],[-86,-20],[-86,-18],[86,20],[86,18],[-20,86],[-18,86],[20,-86],[18,-86],[-150,-12],[-148,-12],[150,12],[148,12]];
+   const sourceBox=new THREE.Box3().setFromObject(coneAsset.scene),sourceSize=sourceBox.getSize(new THREE.Vector3());
+   const scale=.75/(sourceSize.y||1);
+   positions.forEach((p,i)=>{
+    const cone=coneAsset.scene.clone(true);cone.scale.setScalar(scale);
+    const b=new THREE.Box3().setFromObject(cone);cone.position.y=-b.min.y;
+    cone.position.x=p[0];cone.position.z=p[1];cone.rotation.y=(i%4)*.38;
+    cone.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(cone);
+   });
+  }
+  console.info('LAST BLOCK biblioteca 3D carregada:',loaded.map(a=>a.name));
+ }catch(error){console.warn('LAST BLOCK: biblioteca 3D externa indisponível; mantendo modelos locais.',error);}
+}
+loadLastBlockAssetLibrary();
+
 async function upgradeCharactersWithRiggedModels(){
  try{
   const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
