@@ -891,6 +891,7 @@ function createDetailedHuman(def,x,z,index,trainingTarget=false){
  box(group,armorEdge,[.27,1.38,.34],[.12,.045,.13]);
  box(group,glass,[.27,1.43,.34],[.075,.055,.07]);
  group.rotation.y=Math.PI+index*.13;
+ group.scale.setScalar(.79);
  scene.add(group);
  const data={group,def,legs,arms,phase:index*.72,hitboxes:[torso,head,vest],health:100};
  if(trainingTarget)people.push(data);else operatorModels.push(data);
@@ -962,6 +963,7 @@ function createPedestrian(index){
  const route=pedestrianRoutes[index%pedestrianRoutes.length].map(([x,z])=>new THREE.Vector3(x+(index%2)*2,0,z+(index%3)*1.5));
  const start=route[index%route.length];group.position.set(start.x,0,start.z);
  scene.add(group);
+ group.scale.setScalar(.82);
  const data={group,legs,arms,phase:index*.9,health:100,hitboxes:[],npcRoute:route,npcTarget:(index+1)%route.length,npcSpeed:1.05+(index%4)*.16,head};
  const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
  const torsoHit=new THREE.Mesh(new THREE.CapsuleGeometry(.23,.48,4,8),hitMat);torsoHit.position.set(0,1.28,0);group.add(torsoHit);
@@ -1033,9 +1035,11 @@ async function loadLastBlockAssetLibrary(){
     const asset=vehicles[i%vehicles.length],model=asset.scene.clone(true);
     const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
     const longest=Math.max(size.x,size.z)||1,scale=asset.length/longest;
-    model.scale.setScalar(scale);
-    const scaledBounds=new THREE.Box3().setFromObject(model),center=scaledBounds.getCenter(new THREE.Vector3());
-    model.position.set(-center.x,-scaledBounds.min.y,-center.z);
+    model.scale.multiplyScalar(scale);
+    model.updateMatrixWorld(true);
+    const scaledBounds=new THREE.Box3().setFromObject(model,true),center=scaledBounds.getCenter(new THREE.Vector3());
+    model.position.add(new THREE.Vector3(-center.x,-scaledBounds.min.y,-center.z));
+    model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});}}});
     car.group.clear();car.group.add(model);car.wheels=[];car.assetName=asset.name;
    });
@@ -1046,9 +1050,11 @@ async function loadLastBlockAssetLibrary(){
    const sourceBox=new THREE.Box3().setFromObject(coneAsset.scene),sourceSize=sourceBox.getSize(new THREE.Vector3());
    const scale=.75/(sourceSize.y||1);
    positions.forEach((p,i)=>{
-    const cone=coneAsset.scene.clone(true);cone.scale.setScalar(scale);
-    const b=new THREE.Box3().setFromObject(cone);cone.position.y=-b.min.y;
-    cone.position.x=p[0];cone.position.z=p[1];cone.rotation.y=(i%4)*.38;
+    const cone=coneAsset.scene.clone(true);cone.scale.multiplyScalar(scale);
+    cone.updateMatrixWorld(true);
+    const b=new THREE.Box3().setFromObject(cone,true);
+    cone.position.add(new THREE.Vector3(-b.getCenter(new THREE.Vector3()).x,-b.min.y,-b.getCenter(new THREE.Vector3()).z));
+    cone.position.x+=p[0];cone.position.z+=p[1];cone.rotation.y=(i%4)*.38;
     cone.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(cone);
    });
   }
@@ -1057,6 +1063,47 @@ async function loadLastBlockAssetLibrary(){
 }
 loadLastBlockAssetLibrary();
 
+// Normalização física de personagens importados: preserva a escala original do GLB
+// e mede novamente depois da transformação. Todo humano fica na faixa humana de altura.
+function measureModelBounds(object){
+ object.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(object,true);
+ const size=box.getSize(new THREE.Vector3());
+ if(!Number.isFinite(size.y)||size.y<.05||size.y>100)throw new Error('Dimensões inválidas no modelo 3D: '+size.y);
+ return {box,size};
+}
+function fitHumanoidModel(model,targetHeight,label){
+ model.position.set(0,0,0);
+ model.updateMatrixWorld(true);
+ const before=measureModelBounds(model);
+ const factor=targetHeight/before.size.y;
+ // multiplyScalar é essencial: setScalar descartava a escala raiz gravada no arquivo GLB.
+ model.scale.multiplyScalar(factor);
+ model.updateMatrixWorld(true);
+ let fitted=measureModelBounds(model);
+ const center=fitted.box.getCenter(new THREE.Vector3());
+ model.position.x-=center.x;
+ model.position.y-=fitted.box.min.y;
+ model.position.z-=center.z;
+ model.updateMatrixWorld(true);
+ fitted=measureModelBounds(model);
+ const finalHeight=fitted.size.y;
+ if(Math.abs(finalHeight-targetHeight)>.035)throw new Error('Falha ao normalizar '+label+': '+finalHeight.toFixed(3)+' m');
+ if(fitted.size.x>1.55||fitted.size.z>1.55)console.warn('LAST BLOCK: modelo largo, verificar mochila/pose',label,fitted.size);
+ return fitted;
+}
+function makeHumanoidHitboxes(person,modelBounds){
+ const height=modelBounds.size.y,minY=modelBounds.box.min.y,maxY=modelBounds.box.max.y;
+ const torsoY=minY+height*.57,headY=maxY-height*.095;
+ const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),hitMat);
+ torso.position.set(0,torsoY,0);person.group.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),hitMat);
+ head.position.set(0,headY,0);person.group.add(head);
+ const vest=new THREE.Mesh(new THREE.BoxGeometry(.52,.4,.28),hitMat);
+ vest.position.set(0,minY+height*.59,.025);person.group.add(vest);
+ person.hitboxes=[torso,head,vest];
+}
 async function upgradeCharactersWithRiggedModels(){
  try{
   const [{GLTFLoader},{clone:cloneSkinned}]=await Promise.all([
@@ -1076,20 +1123,15 @@ async function upgradeCharactersWithRiggedModels(){
   const applyModel=(person,gltf)=>{
    if(!gltf)return;
    const model=cloneSkinned(gltf.scene);
-   const bounds=new THREE.Box3().setFromObject(model);
-   const height=Math.max(.01,bounds.max.y-bounds.min.y),scale=2.08/height;
-   model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+   person.group.scale.set(1,1,1);
+   const fittedBounds=fitHumanoidModel(model,1.86,person.def?.name||'operador');
    model.traverse(o=>{
     if(!o.isMesh)return;
-    o.castShadow=false;o.receiveShadow=true;
-    if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});}
+    o.castShadow=true;o.receiveShadow=true;
+    if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());if(m.map||m.normalMap||m.roughnessMap)m.needsUpdate=true;});}
    });
    person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
-   const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
-   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.52,4,8),hitMat);torso.position.set(0,1.16,0);person.group.add(torso);
-   const head=new THREE.Mesh(new THREE.SphereGeometry(.145,10,8),hitMat);head.position.set(0,1.83,0);person.group.add(head);
-   const vest=new THREE.Mesh(new THREE.BoxGeometry(.56,.43,.3),hitMat);vest.position.set(0,1.34,.025);person.group.add(vest);
-   person.hitboxes=[torso,head,vest];
+   makeHumanoidHitboxes(person,fittedBounds);
    if(gltf.animations&&gltf.animations.length){
     person.mixer=new THREE.AnimationMixer(model);
     const idle=gltf.animations.find(c=>/idle|stand|breath/i.test(c.name))||gltf.animations[0];
@@ -1118,7 +1160,9 @@ async function upgradePedestriansWithExternalModels(){
    {name:'Andre',url:base+'andre_casual.glb'},
    {name:'Carlos',url:base+'carlos_casual.glb'},
    {name:'Emma',url:base+'emma_casual.glb'},
-   {name:'Priya',url:base+'priya_casual.glb'}
+   {name:'Priya',url:base+'priya_casual.glb'},
+   {name:'Ethan',url:base+'ethan_casual.glb'},
+   {name:'Mei',url:base+'mei_casual.glb'}
   ];
   const loader=new GLTFLoader();
   const results=await Promise.allSettled(assets.map(a=>loader.loadAsync(a.url)));
@@ -1127,9 +1171,9 @@ async function upgradePedestriansWithExternalModels(){
   pedestrians.forEach((person,i)=>{
    const entry=loaded[i%loaded.length],gltf=entry.gltf;
    const model=cloneSkinned(gltf.scene);
-   const bounds=new THREE.Box3().setFromObject(model);
-   const height=Math.max(.01,bounds.max.y-bounds.min.y),scale=1.76/height;
-   model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+   person.group.scale.set(1,1,1);
+   const targetHeight=1.68+(i%4)*.035;
+   const fittedBounds=fitHumanoidModel(model,targetHeight,entry.name);
    const faceMeshes=[];
    model.traverse(o=>{
     if(!o.isMesh)return;
@@ -1141,12 +1185,7 @@ async function upgradePedestriansWithExternalModels(){
     if(o.morphTargetDictionary&&o.morphTargetDictionary.eyeBlinkLeft!==undefined)faceMeshes.push(o);
    });
    person.group.clear();person.group.add(model);person.legs=[];person.arms=[];
-   const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false});
-   const torsoHit=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.48,4,8),hitMat);
-   torsoHit.position.set(0,1.08,0);person.group.add(torsoHit);
-   const headHit=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),hitMat);
-   headHit.position.set(0,1.62,0);person.group.add(headHit);
-   person.hitboxes=[torsoHit,headHit];
+   makeHumanoidHitboxes(person,fittedBounds);
    person.mixer=new THREE.AnimationMixer(model);
    const walk=gltf.animations.find(c=>/^walk$/i.test(c.name))||gltf.animations.find(c=>/walk/i.test(c.name));
    if(walk)person.mixer.clipAction(walk).setEffectiveTimeScale(1).play();
@@ -1159,8 +1198,9 @@ async function upgradePedestriansWithExternalModels(){
    person.eyeRest=person.eyeBones.map(b=>b.quaternion.clone());
    person.group.userData.rigged=true;
    person.group.userData.characterAsset=entry.name;
+   person.group.userData.measuredHeight=Number(fittedBounds.size.y.toFixed(3));
   });
-  console.info('LAST BLOCK: pedestres Rocketbox carregados.',{models:loaded.map(a=>a.name),count:pedestrians.length,facialMeshes:pedestrians.reduce((n,p)=>n+(p.faceMeshes?.length||0),0)});
+  console.info('LAST BLOCK: pedestres Rocketbox normalizados.',{models:loaded.map(a=>a.name),count:pedestrians.length,heights:pedestrians.map(p=>({asset:p.group.userData.characterAsset,height:p.group.userData.measuredHeight})),facialMeshes:pedestrians.reduce((n,p)=>n+(p.faceMeshes?.length||0),0)});
  }catch(error){console.warn('LAST BLOCK: fallback procedural de pedestres ativo.',error);}
 }
 upgradePedestriansWithExternalModels();
