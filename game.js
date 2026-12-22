@@ -1162,7 +1162,8 @@ async function upgradePedestriansWithExternalModels(){
    {name:'Emma',url:base+'emma_casual.glb'},
    {name:'Priya',url:base+'priya_casual.glb'},
    {name:'Ethan',url:base+'ethan_casual.glb'},
-   {name:'Mei',url:base+'mei_casual.glb'}
+   {name:'Mei',url:base+'mei_casual.glb'},
+   {name:'Hannah',url:base+'hannah_casual.glb'}
   ];
   const loader=new GLTFLoader();
   const results=await Promise.allSettled(assets.map(a=>loader.loadAsync(a.url)));
@@ -1177,7 +1178,7 @@ async function upgradePedestriansWithExternalModels(){
    const faceMeshes=[];
    model.traverse(o=>{
     if(!o.isMesh)return;
-    o.castShadow=false;o.receiveShadow=true;o.frustumCulled=false;
+    o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
     if(o.material){
      const mats=Array.isArray(o.material)?o.material:[o.material];
      mats.forEach(m=>{if(m.map)m.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());});
