@@ -26,3 +26,16 @@ Os arquivos abaixo são carregados de forma assíncrona. Se um servidor externo 
 - Os veículos são escalados automaticamente para dimensões aproximadas de trânsito urbano.
 - Os cones são posicionados em pontos de obras e bordas de vias.
 - A versão atual ainda depende de disponibilidade de rede para os modelos hospedados externamente. A próxima etapa ideal é espelhar os arquivos GLB licenciados dentro de `assets/3d/` para tornar a biblioteca independente de terceiros.
+
+## Personagens externos já integrados
+
+Os quatro modelos abaixo são carregados como GLB rigado; todos são publicados pela Grab3D sob CC0 1.0, inclusive para uso comercial. O jogo clona o esqueleto para cada NPC, reaproveita a geometria dos modelos-base e usa as animações incluídas.
+
+| Uso no jogo | Modelo | Arquivo GLB rigado | Fonte |
+|---|---|---|---|
+| Alvos e operadores táticos | Soldier (camuflagem digital, capacete e colete) | https://grab3d.com/dl/soldier-rigged/soldier-rigged.glb | https://grab3d.com/models/characters/soldier/ |
+| Alvos e operadores táticos | Female Soldier (uniforme oliva e colete) | https://grab3d.com/dl/female-soldier-rigged/female-soldier-rigged.glb | https://grab3d.com/models/characters/female-soldier/ |
+| Pedestres civis | Man in T-Shirt and Jeans | https://grab3d.com/dl/man-in-t-shirt-rigged/man-in-t-shirt-rigged.glb | https://grab3d.com/models/characters/man-in-t-shirt/ |
+| Pedestres civis | Woman in Knit Sweater and Jeans | https://grab3d.com/dl/woman-in-sweater-rigged/woman-in-sweater-rigged.glb | https://grab3d.com/models/characters/woman-in-sweater/ |
+
+Os modelos de soldado têm animações de caminhada e corrida; os civis também incluem ciclos walk/run. Os NPCs civis usam o ciclo de caminhada enquanto percorrem suas rotas. Sombras dinâmicas dos meshes dos personagens externos ficam desativadas para reduzir o custo de renderização em GPUs integradas.
