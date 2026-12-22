@@ -228,8 +228,11 @@ body.is-aiming .crosshair i{box-shadow:0 0 4px #fff}
 #graphics-panel .graphics-card:focus-within{border-color:#c7e87988;border-left-color:#c7e879;background:#17251f}
 #graphics-panel .graphics-card select{margin-top:9px;padding:10px 9px;font-size:11px}
 .graphics-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-#graphics-auto,#graphics-reset{width:100%;min-height:42px;margin:0;padding:11px 9px;border:1px solid #c7e87966;font:900 9px Inter,Arial,sans-serif;letter-spacing:.8px;cursor:pointer}
-#graphics-auto{background:#c7e879;color:#10170c}
+#graphics-auto,#graphics-reset,#graphics-ultra,#graphics-quake{width:100%;min-height:42px;margin:0;padding:11px 9px;border:1px solid #c7e87966;font:900 9px Inter,Arial,sans-serif;letter-spacing:.8px;cursor:pointer}
+#graphics-auto,#graphics-ultra{background:#c7e879;color:#10170c}
 #graphics-reset{background:#142027;color:#dce6df}
-#graphics-auto:hover,#graphics-reset:hover{filter:brightness(1.12)}
+#graphics-quake{background:#452820;color:#ffe0b5;border-color:#d8794777}
+#graphics-auto:hover,#graphics-reset:hover,#graphics-ultra:hover,#graphics-quake:hover{filter:brightness(1.12)}
+#graphics-panel .graphics-card:has(#graphics-weather){border-left-color:#65a9c5}
+#graphics-weather option{background:#0b141b;color:#edf2ee}
 @media(max-width:560px){#graphics-panel{padding:15px}.graphics-grid{grid-template-columns:1fr;gap:7px}.graphics-heading h2{font-size:24px}.graphics-actions{grid-template-columns:1fr}}
