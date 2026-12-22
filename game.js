@@ -529,6 +529,7 @@ upgradeCharactersWithRiggedModels();
 // Arma em primeira pessoa: modelo visual separado da geometria dos operadores.
 const gun=new THREE.Group();gun.position.set(.32,-.28,-.58);camera.add(gun);
 let weaponKick=0,weaponSideKick=0,weaponSway=0,moveBob=0,reloadAnim=0,swapAnim=0,flashTime=0;
+let lookSwayX=0,lookSwayY=0,weaponRoll=0,landImpact=0,lastVerticalVelocity=0;
 const gunHome=new THREE.Vector3(.32,-.28,-.58);
 const shellCasings=[];
 const weaponTypes={
@@ -815,7 +816,7 @@ document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.repeat)return;
  if(e.code==='Space'&&locked&&grounded){e.preventDefault();verticalVelocity=6.4;grounded=false;}
 $1
 document.addEventListener('keyup',e=>keys[e.code]=false);
-document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));});
+document.addEventListener('mousemove',e=>{if(!locked)return;camera.rotation.order='YXZ';camera.rotation.y-=e.movementX*.0022;camera.rotation.x-=e.movementY*.0022;camera.rotation.x=Math.max(-1.48,Math.min(1.48,camera.rotation.x));lookSwayX=THREE.MathUtils.clamp(lookSwayX+e.movementX*.0008,-.07,.07);lookSwayY=THREE.MathUtils.clamp(lookSwayY+e.movementY*.00065,-.055,.055);});
 document.addEventListener('contextmenu',e=>{if(locked)e.preventDefault();});
 document.addEventListener('mousedown',e=>{if(locked&&e.button===2){aiming=true;document.body.classList.add('is-aiming');}});
 document.addEventListener('mouseup',e=>{if(e.button===2){aiming=false;document.body.classList.remove('is-aiming');}});
@@ -893,20 +894,29 @@ function animate(){
   const targetEye=crouching?1.12:1.7;eyeHeight=THREE.MathUtils.damp(eyeHeight,targetEye,14,dt);
   verticalVelocity-=18*dt;camera.position.y+=verticalVelocity*dt;
   const floorY=eyeHeight+(moving?Math.abs(Math.sin(moveBob))*(sprinting?.075:.038):0);
-  if(camera.position.y<=floorY){camera.position.y=floorY;verticalVelocity=0;grounded=true;}else grounded=false;
+  if(camera.position.y<=floorY){if(!grounded&&lastVerticalVelocity< -3)landImpact=Math.min(.22,Math.abs(lastVerticalVelocity)*.018);camera.position.y=floorY;verticalVelocity=0;grounded=true;}else grounded=false;
+ lastVerticalVelocity=verticalVelocity;
   const targetFov=aiming?(currentWeapon==='sniper'?25:48):(sprinting&&moving?baseFov+5:baseFov);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,aiming?15:7,dt);camera.updateProjectionMatrix();
   elapsed=Math.max(0,elapsed-dt);const mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
   if(elapsed===0)document.querySelector('#status').textContent='TEMPO DE TREINO ENCERRADO';
  }
  const movingNow=locked&&(keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD);
- const swayTarget=movingNow?Math.sin(moveBob*.5)*.012:0;weaponSway=THREE.MathUtils.damp(weaponSway,swayTarget,8,dt);
+ const crouchingNow=locked&&(keys.ControlLeft||keys.ControlRight||crouchToggle),sprintingNow=locked&&(keys.ShiftLeft||keys.ShiftRight)&&movingNow&&!crouchingNow&&!aiming;
+ const walkPhase=moveBob,walkAmount=movingNow?1:0,aimOffset=aiming?1:0;
+ const stride=Math.sin(walkPhase),bounce=Math.abs(Math.cos(walkPhase));
+ const swayTarget=movingNow?Math.sin(walkPhase*.5)*(sprintingNow?.026:.014):0;weaponSway=THREE.MathUtils.damp(weaponSway,swayTarget,8,dt);
+ lookSwayX=THREE.MathUtils.damp(lookSwayX,0,10,dt);lookSwayY=THREE.MathUtils.damp(lookSwayY,0,10,dt);
  weaponKick=THREE.MathUtils.damp(weaponKick,0,13,dt);weaponSideKick=THREE.MathUtils.damp(weaponSideKick,0,11,dt);
- reloadAnim=THREE.MathUtils.damp(reloadAnim,0,2.8,dt);swapAnim=THREE.MathUtils.damp(swapAnim,0,9,dt);
- const aimOffset=aiming?1:0;
+ reloadAnim=THREE.MathUtils.damp(reloadAnim,0,2.8,dt);swapAnim=THREE.MathUtils.damp(swapAnim,0,9,dt);landImpact=THREE.MathUtils.damp(landImpact,0,11,dt);
  const desiredGunX=THREE.MathUtils.lerp(gunHome.x,.04,aimOffset),desiredGunY=THREE.MathUtils.lerp(gunHome.y,-.19,aimOffset),desiredGunZ=THREE.MathUtils.lerp(gunHome.z,-.42,aimOffset);
- gun.position.set(desiredGunX+weaponSway*(1-aimOffset*.85)+weaponSideKick,desiredGunY-Math.abs(Math.sin(moveBob))*(movingNow?.012:0)-reloadAnim*.13+swapAnim*.16,desiredGunZ+weaponKick+swapAnim*.2);
- gun.rotation.set(-weaponKick*.8-reloadAnim*.22,weaponSideKick*.7,weaponSideKick*1.8+reloadAnim*.18);
- arms.position.y=-reloadAnim*.12+Math.sin(moveBob)*.008;
+ const runLower=sprintingNow?.105:0,crouchLower=crouchingNow?.045:0;
+ const walkX=stride*(sprintingNow?.027:.014)*walkAmount,walkY=bounce*(sprintingNow?.034:.018)*walkAmount;
+ gun.position.set(desiredGunX+weaponSway*(1-aimOffset*.85)+weaponSideKick+walkX+lookSwayX*.55,desiredGunY+walkY-runLower-crouchLower-landImpact-reloadAnim*.13+swapAnim*.16+lookSwayY*.45,desiredGunZ+weaponKick+swapAnim*.2+Math.abs(lookSwayX)*.12);
+ const targetRoll=-stride*(sprintingNow?.055:.028)*walkAmount-lookSwayX*.65+weaponSideKick*1.8;
+ weaponRoll=THREE.MathUtils.damp(weaponRoll,targetRoll,9,dt);
+ gun.rotation.set(-weaponKick*.8-reloadAnim*.22+lookSwayY*.55,weaponSideKick*.7+lookSwayX*.25,weaponRoll+reloadAnim*.18);
+ arms.position.set(walkX*.72+lookSwayX*.35,-reloadAnim*.12+walkY*.7-runLower*.8-crouchLower*.6-landImpact*.8+Math.sin(clock.elapsedTime*1.8)*.002,0);
+ arms.rotation.set(-weaponKick*.28+lookSwayY*.35,lookSwayX*.18,weaponRoll*.72);
  flashTime=Math.max(0,flashTime-dt);if(flashTime===0&&gun.userData.flash){gun.userData.flash.visible=false;gun.userData.flashLight.intensity=0;}
  for(let i=shellCasings.length-1;i>=0;i--){const shell=shellCasings[i];shell.life-=dt;shell.velocity.y-=5.8*dt;shell.mesh.position.addScaledVector(shell.velocity,dt);shell.velocity.multiplyScalar(Math.max(0,1-dt*1.5));shell.mesh.rotation.x+=dt*13;shell.mesh.rotation.z+=dt*9;if(shell.life<=0){scene.remove(shell.mesh);shell.mesh.geometry.dispose();shell.mesh.material.dispose();shellCasings.splice(i,1);}}
  const nearby=locked?nearestPickup():null;pickupHint.style.display=nearby?'block':'none';if(nearby)pickupHint.textContent='[ E ] PEGAR '+weaponTypes[nearby.type].name;
