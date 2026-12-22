@@ -540,11 +540,11 @@ function createArena(index){
 for(let i=1;i<5;i++){const a=createArena(i);a.group.visible=false;scene.add(a.group);arenaGroups.push(a);}
 function selectMap(index,announce=true){
  activeMapIndex=index;const t=mapThemes[index];activeMapSize=index===0?360:220;
- legacyWorldObjects.forEach(o=>o.visible=index===0);arenaGroups.forEach((a,i)=>a.group.visible=i===index-1);
+ legacyWorldObjects.forEach(o=>o.visible=index===0);sky.visible=index===0;arenaGroups.forEach((a,i)=>a.group.visible=i===index-1);
  buildings.splice(0,buildings.length,...(index===0?cityBuildingData:arenaGroups[index-1].blocks));
  scene.background.setHex(t.sky);scene.fog.color.setHex(t.fog);scene.fog.density=t.density;
  const spawn=index===0?[[0,24],[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]]:[[0,24],[-12,-12],[12,-12],[-12,12],[12,12],[-38,-38],[38,-38],[-38,38],[38,38],[-72,0],[72,0],[0,-72],[0,72]];
- people.forEach((p,i)=>p.group.position.set(...spawn[(i+1)%spawn.length],0));
+ people.forEach((p,i)=>p.group.position.set(spawn[(i+1)%spawn.length][0],0,spawn[(i+1)%spawn.length][1]));
  operatorModels.forEach((p,i)=>p.group.position.set((i%3-1)*7,0,((i/3)|0)*5-5));
  camera.position.set(0,1.7,24);camera.rotation.set(0,0,0);
  worldPickups.forEach((p,i)=>{const pos=[[-3,18],[4,17],[-5,30],[6,31]][i%4];p.group.position.set(pos[0],.34,pos[1]);});
