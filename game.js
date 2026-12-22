@@ -3,8 +3,8 @@ import * as THREE from 'three';
 const root = document.querySelector('#game');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9aaab4);
-scene.fog = new THREE.FogExp2(0x9aaab4, 0.0048);
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .1, 260);
+scene.fog = new THREE.FogExp2(0x9aaab4, 0.0028);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, .1, 520);
 camera.position.set(0, 1.7, 24);
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -19,7 +19,7 @@ root.prepend(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdce8f2, 0x343b3c, 1.65));
 const sun = new THREE.DirectionalLight(0xffe4c2, 3.0);
 sun.position.set(-35, 65, 30); sun.castShadow = true;
-sun.shadow.mapSize.set(3072,3072); sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90;
+sun.shadow.mapSize.set(3072,3072); sun.shadow.camera.left=-190; sun.shadow.camera.right=190; sun.shadow.camera.top=190; sun.shadow.camera.bottom=-190;
 sun.shadow.bias=-0.00018; sun.shadow.normalBias=0.025;
 scene.add(sun);
 
@@ -41,13 +41,13 @@ const pavementTex=noiseTexture('#777b78','#d9d6ce',120);
 const concreteMat=new THREE.MeshStandardMaterial({map:concreteTex,color:0xffffff,roughness:1});
 const asphaltMat=new THREE.MeshStandardMaterial({map:asphaltTex,color:0xffffff,roughness:.96});
 const pavementMat=new THREE.MeshStandardMaterial({map:pavementTex,color:0xffffff,roughness:1});
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({map:noiseTexture('#626762','#a1a08e',100),roughness:1}));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(360,360),new THREE.MeshStandardMaterial({map:noiseTexture('#626762','#a1a08e',100),roughness:1}));
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-const road = new THREE.Mesh(new THREE.PlaneGeometry(18,220),asphaltMat);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(18,360),asphaltMat);
 road.rotation.x=-Math.PI/2; road.position.y=.012; road.receiveShadow=true; scene.add(road);
-const road2 = new THREE.Mesh(new THREE.PlaneGeometry(220,18),asphaltMat);
+const road2 = new THREE.Mesh(new THREE.PlaneGeometry(360,18),asphaltMat);
 road2.rotation.x=-Math.PI/2; road2.position.y=.014; road2.receiveShadow=true; scene.add(road2);
-for(let i=-100;i<=100;i+=8){
+for(let i=-172;i<=172;i+=8){
  const dash=new THREE.Mesh(new THREE.PlaneGeometry(3,.16),mat(0xc5b879));dash.rotation.x=-Math.PI/2;dash.position.set(0,.03,i);scene.add(dash);
  const dash2=new THREE.Mesh(new THREE.PlaneGeometry(.16,3),mat(0xc5b879));dash2.rotation.x=-Math.PI/2;dash2.position.set(i,.03,0);scene.add(dash2);
 }
@@ -95,17 +95,35 @@ function building(x,z,w,d,h,index){
 }
 const placements=[[-25,-25,15,13,13],[-25,0,14,13,18],[-25,26,16,15,11],[25,-25,16,14,19],[25,1,14,13,12],[25,27,17,15,17],[-52,-28,17,17,22],[-52,16,15,18,14],[52,-20,17,16,15],[52,22,18,16,22],[-2,-48,19,15,15],[4,49,19,15,18]];
 placements.forEach((p,i)=>building(...p,i));
-// Detalhes de rua: calçadas contínuas, faixas de pedestre, tampas, bueiros e rachaduras.
-for(const z of [-88,88]){
- const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(220,.22,3.2),pavementMat);sidewalk.position.set(0,.11,z);sidewalk.receiveShadow=true;scene.add(sidewalk);
+// Expansão do distrito: quatro novos setores com ruas e quarteirões adicionais.
+const outerPlacements=[
+ [-105,-108,17,16,18],[-145,-108,18,16,13],[-105,-145,16,18,15],[-145,-145,18,17,22],
+ [105,-108,18,16,16],[145,-108,17,18,20],[105,-145,18,17,12],[145,-145,19,18,17],
+ [-105,108,18,17,14],[-145,108,17,18,21],[-105,145,19,17,19],[-145,145,17,18,13],
+ [105,108,17,18,22],[145,108,19,17,15],[105,145,18,17,16],[145,145,17,19,20]
+];
+outerPlacements.forEach((p,i)=>building(...p,placements.length+i));
+for(const axis of [-80,80]){
+ const vertical=new THREE.Mesh(new THREE.PlaneGeometry(14,360),asphaltMat);
+ vertical.rotation.x=-Math.PI/2;vertical.position.set(axis,.018,0);vertical.receiveShadow=true;scene.add(vertical);
+ const horizontal=new THREE.Mesh(new THREE.PlaneGeometry(360,14),asphaltMat);
+ horizontal.rotation.x=-Math.PI/2;horizontal.position.set(0,.019,axis);horizontal.receiveShadow=true;scene.add(horizontal);
+ for(let v=-172;v<=172;v+=12){
+  const a=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.13),mat(0xb9ad83));a.rotation.x=-Math.PI/2;a.position.set(axis,.035,v);scene.add(a);
+  const b=new THREE.Mesh(new THREE.PlaneGeometry(.13,2.8),mat(0xb9ad83));b.rotation.x=-Math.PI/2;b.position.set(v,.036,axis);scene.add(b);
+ }
 }
-for(const x of [-10.7,10.7]){
- const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(3.2,.22,220),pavementMat);sidewalk.position.set(x,.11,0);sidewalk.receiveShadow=true;scene.add(sidewalk);
+// Detalhes de rua: calçadas contínuas, faixas de pedestre, tampas, bueiros e rachaduras.
+for(const z of [-88,88,-72,72]){
+ const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(360,.22,3.2),pavementMat);sidewalk.position.set(0,.11,z);sidewalk.receiveShadow=true;scene.add(sidewalk);
+}
+for(const x of [-10.7,10.7,-72,72]){
+ const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(3.2,.22,360),pavementMat);sidewalk.position.set(x,.11,0);sidewalk.receiveShadow=true;scene.add(sidewalk);
 }
 for(const z of [-10.5,10.5]) for(let k=-8;k<=8;k++){
  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.72,.025,1.1),mat(0xd7d8d1));stripe.position.set(k*1.05,.045,z);scene.add(stripe);
 }
-for(let z=-80;z<=80;z+=24){
+for(let z=-164;z<=164;z+=24){
  const manhole=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.045,20),mat(0x414747));manhole.position.set(6,.055,z+5);scene.add(manhole);
  const inner=new THREE.Mesh(new THREE.CircleGeometry(.48,20),mat(0x292f31));inner.rotation.x=-Math.PI/2;inner.position.set(6,.081,z+5);scene.add(inner);
 }
@@ -133,15 +151,15 @@ function tree(x,z,scale=1){
   const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((1.15-n*.12)*scale,1),new THREE.MeshStandardMaterial({color:[0x405b43,0x4e6848,0x354e3a][n],roughness:1}));crown.position.set(x+(n-1)*.2*scale,(2.7+n*.55)*scale,z+(n%2-.5)*.2*scale);crown.castShadow=true;scene.add(crown);
  }
 }
-for(const p of [[-15,-42],[15,-42],[-15,42],[15,42],[-42,-8],[42,8],[-70,0],[70,0]])tree(p[0],p[1],.9);
+for(const p of [[-15,-42],[15,-42],[-15,42],[15,42],[-42,-8],[42,8],[-70,0],[70,0],[-120,-70],[120,-70],[-120,70],[120,70],[-165,0],[165,0]])tree(p[0],p[1],.9);
 function streetLight(x,z){
  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,6,8),mat(0x343a3c));pole.position.set(x,3,z);pole.castShadow=true;scene.add(pole);
  const arm=new THREE.Mesh(new THREE.BoxGeometry(1.5,.12,.12),mat(0x343a3c));arm.position.set(x+.65,5.8,z);scene.add(arm);
  const lamp=new THREE.Mesh(new THREE.BoxGeometry(.6,.18,.45),new THREE.MeshStandardMaterial({color:0xffedc4,emissive:0x8b6b32,emissiveIntensity:.45}));lamp.position.set(x+1.2,5.7,z);scene.add(lamp);
 }
-for(let z=-90;z<=90;z+=22){streetLight(-11,z);streetLight(11,z)}
+for(let z=-170;z<=170;z+=22){streetLight(-11,z);streetLight(11,z)}
 // Cobertura de calçadas e elementos urbanos
-for(let z=-90;z<=90;z+=12) for(const x of [-15,15]){
+for(let z=-170;z<=170;z+=12) for(const x of [-15,15]){
  const curb=new THREE.Mesh(new THREE.BoxGeometry(.35,.25,7),mat(0x969b98));curb.position.set(x,.12,z);scene.add(curb);
 }
 // Personagens humanos low-poly para treino de mira
@@ -168,13 +186,34 @@ function makePerson(x,z,index){
  scene.add(group);
  people.push({group,legs,phase:index*.8,hitboxes:[torso,head,vest]});
 }
-[[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73]].forEach((p,i)=>makePerson(p[0],p[1],i));
+[[-7,-16],[7,-34],[-8,39],[8,58],[0,-70],[-15,12],[15,-4],[-2,73],[-112,-122],[118,-132],[-132,122],[132,132]].forEach((p,i)=>makePerson(p[0],p[1],i));
 const gun=new THREE.Group();
 const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.18,.18,.7),mat(0x20272a));gun.add(gunBody);
 const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.55,8),mat(0x111619));barrel.rotation.x=Math.PI/2;barrel.position.z=-.55;gun.add(barrel);
 gun.position.set(.32,-.28,-.58);camera.add(gun);scene.add(camera);
 
 const keys={};let locked=false,ammo=30,health=100,elapsed=120,lastShot=0;
+const miniCanvas=document.querySelector('#minimap');
+const miniCtx=miniCanvas.getContext('2d');
+function drawMinimap(){
+ const ctx=miniCtx,w=miniCanvas.width,h=miniCanvas.height,scale=w/360;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#343b3d';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='#68716d';
+ for(const b of buildings){
+  const x=(b.x-b.w/2+180)*scale,y=(b.z-b.d/2+180)*scale;
+  ctx.fillRect(x,y,b.w*scale,b.d*scale);
+  ctx.strokeStyle='#a8ada5';ctx.lineWidth=.7;ctx.strokeRect(x,y,b.w*scale,b.d*scale);
+ }
+ ctx.strokeStyle='#b9ad83';ctx.lineWidth=1.2;
+ for(const p of [-80,0,80]){
+  const q=(p+180)*scale;ctx.beginPath();ctx.moveTo(q,0);ctx.lineTo(q,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,q);ctx.lineTo(w,q);ctx.stroke();
+ }
+ for(const p of people){const x=(p.group.position.x+180)*scale,y=(p.group.position.z+180)*scale;ctx.fillStyle='#e5b45b';ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();}
+ const px=(camera.position.x+180)*scale,py=(camera.position.z+180)*scale;
+ ctx.save();ctx.translate(px,py);ctx.rotate(-camera.rotation.y);
+ ctx.fillStyle='#c5f36b';ctx.strokeStyle='#10170a';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+}
+
 const start=document.querySelector('#start-screen'),toast=document.querySelector('#toast');
 function notify(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>toast.classList.remove('show'),1900)}
 document.querySelector('#start').addEventListener('click',()=>renderer.domElement.requestPointerLock());
@@ -199,7 +238,7 @@ function animate(){
   elapsed=Math.max(0,elapsed-dt);const mm=String(Math.floor(elapsed/60)).padStart(2,'0'),ss=String(Math.floor(elapsed%60)).padStart(2,'0');document.querySelector('#timer').textContent=mm+':'+ss;
   if(elapsed===0)document.querySelector('#status').textContent='TEMPO DE TREINO ENCERRADO';
  }
- renderer.render(scene,camera);
+ drawMinimap();renderer.render(scene,camera);
 }
 animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
